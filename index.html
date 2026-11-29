@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <!-- Zorgt dat de pagina op een gsm op de juiste breedte getoond wordt -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Examenplanner</title>
+  <style>
+    /* ---------- Kleuren (variabelen, zodat we ze op één plek aanpassen) ---------- */
+    :root {
+      --achtergrond: #f4f5f7;
+      --kaart: #ffffff;
+      --tekst: #1d2330;
+      --zacht: #667085;
+      --rand: #d9dde3;
+      --accent: #2f6fde;
+      --accent-tekst: #ffffff;
+      --gevaar: #c62f2f;
+      --verlopen: #eceef1;
+    }
+    /* Donkere modus: volgt de instelling van je gsm/computer */
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --achtergrond: #14171c;
+        --kaart: #1e232b;
+        --tekst: #e8eaee;
+        --zacht: #9aa3b2;
+        --rand: #343b46;
+        --accent: #5b8ff0;
+        --accent-tekst: #0d1117;
+        --gevaar: #ef6b6b;
+        --verlopen: #191d23;
+      }
+    }
+
+    /* ---------- Basis ---------- */
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--achtergrond);
+      color: var(--tekst);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 16px;
+      line-height: 1.4;
+    }
+    main {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+    h1 { font-size: 1.6rem; margin: 8px 0 16px; }
+    h2 { font-size: 1.15rem; margin: 0 0 12px; }
+
+    .kaart {
+      background: var(--kaart);
+      border: 1px solid var(--rand);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    /* ---------- Formulier ---------- */
+    label { display: block; font-weight: 600; margin-bottom: 4px; }
+    .veld { margin-bottom: 12px; }
+    .rij { display: flex; gap: 12px; }
+    .rij > .veld { flex: 1; min-width: 0; }
+
+    input, select, button {
+      font: inherit;
+      font-size: 16px;          /* 16px voorkomt automatisch inzoomen op iPhone */
+      min-height: 44px;         /* groot genoeg om met je vinger aan te tikken */
+      border-radius: 8px;
+    }
+    input, select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--rand);
+      background: var(--achtergrond);
+      color: var(--tekst);
+    }
+    input:focus, select:focus, button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    button {
+      border: 1px solid transparent;
+      padding: 8px 16px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .knop-hoofd { background: var(--accent); color: var(--accent-tekst); width: 100%; }
+    .knop-zacht { background: transparent; color: var(--tekst); border-color: var(--rand); }
+    .knop-gevaar { background: transparent; color: var(--gevaar); border-color: var(--rand); }
+    .knoppen { display: flex; gap: 8px; }
+    .knoppen > button { flex: 1; }
+    [hidden] { display: none !important; }
+
+    /* ---------- Lijst met vakken ---------- */
+    #lijst { list-style: none; margin: 0; padding: 0; }
+    .vak { margin-bottom: 12px; }
+    .vak-kop { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+    .vak-naam { font-size: 1.1rem; font-weight: 700; overflow-wrap: anywhere; }
+    .vak-aftellen { color: var(--accent); font-weight: 600; white-space: nowrap; }
+    .vak-info { color: var(--zacht); margin: 4px 0 12px; }
+    .bolletjes { letter-spacing: 2px; color: var(--accent); }
+    .vak.voorbij { background: var(--verlopen); }
+    .vak.voorbij .vak-aftellen { color: var(--zacht); }
+    .leeg { color: var(--zacht); text-align: center; padding: 16px 0; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>📚 Examenplanner</h1>
+
+    <!-- ===== Formulier om een vak toe te voegen of aan te passen ===== -->
+    <section class="kaart">
+      <h2 id="formulier-titel">Vak toevoegen</h2>
+      <form id="formulier">
+        <div class="veld">
+          <label for="naam">Naam van het vak</label>
+          <input id="naam" type="text" required maxlength="80" placeholder="bv. Statistiek" autocomplete="off">
+        </div>
+
+        <div class="rij">
+          <div class="veld">
+            <label for="studiepunten">Studiepunten</label>
+            <input id="studiepunten" type="number" required min="1" max="60" step="1" inputmode="numeric" placeholder="6">
+          </div>
+          <div class="veld">
+            <label for="beheersing">Beheersing</label>
+            <select id="beheersing" required>
+              <option value="1">1 – slecht</option>
+              <option value="2">2</option>
+              <option value="3" selected>3</option>
+              <option value="4">4</option>
+              <option value="5">5 – goed</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="veld">
+          <label for="datum">Examendatum</label>
+          <input id="datum" type="date" required>
+        </div>
+
+        <div class="knoppen">
+          <button type="submit" id="opslaan-knop" class="knop-hoofd">Toevoegen</button>
+          <button type="button" id="annuleer-knop" class="knop-zacht" hidden>Annuleren</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ===== Lijst met alle vakken ===== -->
+    <section>
+      <h2>Mijn vakken</h2>
+      <ul id="lijst"></ul>
+      <p id="leeg" class="leeg">Nog geen vakken. Voeg hierboven je eerste vak toe.</p>
+    </section>
+  </main>
+
+  <script>
+    // ---------------------------------------------------------------
+    // 1. Gegevens
+    // ---------------------------------------------------------------
+    // Elk vak is een object, bv.:
+    // { id: "abc", naam: "Statistiek", studiepunten: 6, datum: "2027-01-15", beheersing: 2 }
+    const OPSLAG_SLEUTEL = "examenplanner.vakken";
+    let vakken = laadVakken();
+    let bewerkId = null; // id van het vak dat we aan het aanpassen zijn (null = nieuw vak)
+
+    // Haal de vakken op uit localStorage (het geheugen van de browser).
+    function laadVakken() {
+      try {
+        const tekst = localStorage.getItem(OPSLAG_SLEUTEL);
+        return tekst ? JSON.parse(tekst) : [];
+      } catch (fout) {
+        return []; // bv. privé-venster of beschadigde gegevens: begin leeg
+      }
+    }
+
+    // Schrijf de vakken naar localStorage. JSON.stringify maakt van de lijst tekst.
+    function bewaarVakken() {
+      try {
+        localStorage.setItem(OPSLAG_SLEUTEL, JSON.stringify(vakken));
+      } catch (fout) {
+        alert("Opslaan in de browser is mislukt. Je wijzigingen gaan verloren bij herladen.");
+      }
+    }
+
+    function nieuwId() {
+      return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now());
+    }
+
+    // ---------------------------------------------------------------
+    // 2. Hulpfuncties voor datums
+    // ---------------------------------------------------------------
+    // "2027-01-15" → "vr 15 jan 2027"
+    function mooieDatum(isoDatum) {
+      const [j, m, d] = isoDatum.split("-").map(Number);
+      return new Date(j, m - 1, d).toLocaleDateString("nl-BE", {
+        weekday: "short", day: "numeric", month: "short", year: "numeric"
+      });
+    }
+
+    // Aantal dagen tussen vandaag en de examendatum.
+    function dagenTot(isoDatum) {
+      const [j, m, d] = isoDatum.split("-").map(Number);
+      const examen = new Date(j, m - 1, d);
+      const vandaag = new Date();
+      vandaag.setHours(0, 0, 0, 0);
+      return Math.round((examen - vandaag) / 86400000); // 86 400 000 ms = 1 dag
+    }
+
+    function aftelTekst(dagen) {
+      if (dagen === 0) return "vandaag";
+      if (dagen === 1) return "morgen";
+      if (dagen > 1) return "nog " + dagen + " dagen";
+      return "voorbij";
+    }
+
+    // ---------------------------------------------------------------
+    // 3. De lijst tonen
+    // ---------------------------------------------------------------
+    const lijst = document.getElementById("lijst");
+    const leegMelding = document.getElementById("leeg");
+
+    function toonVakken() {
+      // Kopie maken en sorteren op datum. Datums als "JJJJ-MM-DD" kun je
+      // gewoon als tekst vergelijken: "2027-01-15" < "2027-02-01".
+      const gesorteerd = [...vakken].sort((a, b) => a.datum.localeCompare(b.datum));
+
+      lijst.innerHTML = ""; // lijst leegmaken (hier staat geen gebruikersinvoer in)
+      leegMelding.hidden = gesorteerd.length > 0;
+
+      for (const vak of gesorteerd) {
+        lijst.appendChild(maakVakElement(vak));
+      }
+    }
+
+    // Bouwt één kaartje. We gebruiken textContent i.p.v. innerHTML,
+    // zodat wat je intypt nooit als code uitgevoerd kan worden.
+    function maakVakElement(vak) {
+      const dagen = dagenTot(vak.datum);
+
+      const li = document.createElement("li");
+      li.className = "kaart vak" + (dagen < 0 ? " voorbij" : "");
+
+      const kop = document.createElement("div");
+      kop.className = "vak-kop";
+      const naam = document.createElement("span");
+      naam.className = "vak-naam";
+      naam.textContent = vak.naam;
+      const aftellen = document.createElement("span");
+      aftellen.className = "vak-aftellen";
+      aftellen.textContent = aftelTekst(dagen);
+      kop.append(naam, aftellen);
+
+      const info = document.createElement("div");
+      info.className = "vak-info";
+      const bolletjes = document.createElement("span");
+      bolletjes.className = "bolletjes";
+      bolletjes.textContent = "●".repeat(vak.beheersing) + "○".repeat(5 - vak.beheersing);
+      bolletjes.title = "Beheersing " + vak.beheersing + " op 5";
+      info.append(
+        mooieDatum(vak.datum) + " · " + vak.studiepunten + " SP · ",
+        bolletjes
+      );
+
+      const knoppen = document.createElement("div");
+      knoppen.className = "knoppen";
+      const aanpasKnop = document.createElement("button");
+      aanpasKnop.type = "button";
+      aanpasKnop.className = "knop-zacht";
+      aanpasKnop.textContent = "Aanpassen";
+      aanpasKnop.addEventListener("click", () => startAanpassen(vak.id));
+      const verwijderKnop = document.createElement("button");
+      verwijderKnop.type = "button";
+      verwijderKnop.className = "knop-gevaar";
+      verwijderKnop.textContent = "Verwijderen";
+      verwijderKnop.addEventListener("click", () => verwijderVak(vak.id));
+      knoppen.append(aanpasKnop, verwijderKnop);
+
+      li.append(kop, info, knoppen);
+      return li;
+    }
+
+    // ---------------------------------------------------------------
+    // 4. Formulier: toevoegen en aanpassen
+    // ---------------------------------------------------------------
+    const formulier = document.getElementById("formulier");
+    const veldNaam = document.getElementById("naam");
+    const veldSP = document.getElementById("studiepunten");
+    const veldDatum = document.getElementById("datum");
+    const veldBeheersing = document.getElementById("beheersing");
+    const formTitel = document.getElementById("formulier-titel");
+    const opslaanKnop = document.getElementById("opslaan-knop");
+    const annuleerKnop = document.getElementById("annuleer-knop");
+
+    formulier.addEventListener("submit", (gebeurtenis) => {
+      gebeurtenis.preventDefault(); // anders herlaadt de browser de pagina
+
+      const gegevens = {
+        naam: veldNaam.value.trim(),
+        studiepunten: Number(veldSP.value),
+        datum: veldDatum.value,
+        beheersing: Number(veldBeheersing.value)
+      };
+      if (!gegevens.naam) { veldNaam.focus(); return; }
+
+      if (bewerkId === null) {
+        vakken.push({ id: nieuwId(), ...gegevens });            // nieuw vak
+      } else {
+        vakken = vakken.map(v => v.id === bewerkId ? { ...v, ...gegevens } : v); // bestaand vak vervangen
+      }
+
+      bewaarVakken();
+      toonVakken();
+      stopAanpassen();
+    });
+
+    function startAanpassen(id) {
+      const vak = vakken.find(v => v.id === id);
+      if (!vak) return;
+      bewerkId = id;
+      veldNaam.value = vak.naam;
+      veldSP.value = vak.studiepunten;
+      veldDatum.value = vak.datum;
+      veldBeheersing.value = String(vak.beheersing);
+      formTitel.textContent = "Vak aanpassen";
+      opslaanKnop.textContent = "Opslaan";
+      annuleerKnop.hidden = false;
+      formulier.scrollIntoView({ behavior: "smooth", block: "start" });
+      veldNaam.focus({ preventScroll: true });
+    }
+
+    function stopAanpassen() {
+      bewerkId = null;
+      formulier.reset();
+      formTitel.textContent = "Vak toevoegen";
+      opslaanKnop.textContent = "Toevoegen";
+      annuleerKnop.hidden = true;
+    }
+
+    annuleerKnop.addEventListener("click", stopAanpassen);
+
+    function verwijderVak(id) {
+      const vak = vakken.find(v => v.id === id);
+      if (!vak || !confirm('Vak "' + vak.naam + '" verwijderen?')) return;
+      vakken = vakken.filter(v => v.id !== id);
+      if (bewerkId === id) stopAanpassen();
+      bewaarVakken();
+      toonVakken();
+    }
+
+    // ---------------------------------------------------------------
+    // 5. Start: toon wat er al bewaard was
+    // ---------------------------------------------------------------
+    toonVakken();
+  </script>
+</body>
+</html>
