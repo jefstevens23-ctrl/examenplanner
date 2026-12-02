@@ -11,9 +11,11 @@
 - Leg alles uit in eenvoudige taal; de gebruiker is beginner.
 
 ## Git
-- Maak een commit na elke afgeronde stap, met een duidelijke beschrijving.
-- Push daarna naar GitHub.
-- Dit is een klein project: werk rechtstreeks op `main`.
+- Werk altijd op een aparte branch, nooit rechtstreeks op `main`.
+- Push nooit rechtstreeks naar `main`.
+- Maak commits met een duidelijke beschrijving en push ze naar je eigen branch.
+- Maak na elke afgeronde stap een pull request naar `main`.
+- De gebruiker kijkt de pull request zelf na en merget hem. Merge nooit zelf.
 - Gebruik nooit force-push.
 - Herschrijf nooit de geschiedenis (geen rebase, geen amend van gepushte commits).
 - Leg in eenvoudige taal uit wat je met Git doet.
