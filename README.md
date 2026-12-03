@@ -1,91 +1,96 @@
 # Examenplanner
 
-Een eenvoudige webapp die je studiedagen verdeelt over je examens.
-Alles zit in één bestand (`index.html`): gewone HTML, CSS en JavaScript, zonder frameworks en zonder server.
+Een webapp die studiedagen verdeelt over examens, op basis van studiepunten en beheersing van elk vak.
+De planning verschijnt als kalender per dag en kan achteraf handmatig aangepast worden.
 
-**Online:** <https://jefstevens23-ctrl.github.io/examenplanner/> (zodra GitHub Pages aanstaat, zie [Op je gsm](#op-je-gsm)).
+**Online versie:** <https://jefstevens23-ctrl.github.io/examenplanner/>
 
-## Wat de app doet
+## Functies
 
-- **Vandaag:** bovenaan zie je welk vak je vandaag studeert (studie of herhaling) en hoeveel dagen het nog is tot je volgende examen, met tijdstip en lokaal.
-- **Vakken bijhouden:** naam, studiepunten, examendatum, tijdstip, lokaal en hoe goed je het vak beheerst (1 = slecht, 5 = goed).
-- **Planning maken:** per dag zie je welk vak je studeert, in lange blokken, met herhalingsdagen vlak voor elk examen.
-- **Kalender:** per week, met een kleur per vak. Examendagen vallen op en tonen tijdstip en lokaal.
-- **Zelf aanpassen:** een dag een ander vak geven, vrij nemen, of als gemist markeren en inhalen.
-- **Bewaren:** je gegevens blijven in je browser staan, ook na herladen.
+- **Vakken beheren:** naam, studiepunten, examendatum, tijdstip, lokaal en beheersing (1 = slecht, 5 = goed).
+- **Planning:** aaneengesloten studieblokken per vak, met herhalingsdagen vlak voor elk examen.
+- **Kalender:** per week, met een kleur per vak. Examendagen tonen tijdstip en lokaal.
+- **Vandaag:** het vak van de dag en het aantal dagen tot het volgende examen.
+- **Handmatig aanpassen:** een dag een ander vak geven, als vrije dag markeren, of als gemist markeren en inhalen.
+- **Lokale opslag:** alle gegevens blijven in de browser.
 
-## Gebruiken
+## Gebruik
 
-1. Open de app (online of door `index.html` te openen in je browser).
-2. Voeg je vakken toe met het formulier.
-3. Kies bij **Planning maken** een startdatum (standaard vandaag) en het aantal herhalingsdagen (standaard 3).
-4. Druk op **Maak planning**.
+1. Open de online versie, of download `index.html` en open het bestand in een browser.
+2. Voeg de vakken toe.
+3. Kies onder **Planning maken**:
+   - een startdatum (standaard vandaag)
+   - het aantal herhalingsdagen (standaard 3)
+4. Kies **Maak planning**.
 
-### Zelf aanpassen
+De app werkt ook op een smartphone en kan via de browser aan het beginscherm toegevoegd worden.
 
-Tik op een dag in de kalender:
+### Dagen aanpassen
 
-| Knop | Wat gebeurt er |
+Tik of klik op een dag in de kalender:
+
+| Actie | Resultaat |
 |---|---|
 | **Vak opslaan** | De dag krijgt een ander vak (studie of herhaling) |
-| **🌴 Vrije dag** | De dag telt voor geen enkel vak, bv. Kerstmis |
-| **❌ Gemist** | Daarna kies je een andere dag die je opgeeft om in te halen. Je kan ook **Later kiezen**. |
-| **Terugzetten** | De dag krijgt terug wat de planning oorspronkelijk zei |
+| **🌴 Vrije dag** | De dag telt voor geen enkel vak |
+| **❌ Gemist** | Er wordt een andere dag gekozen die opgegeven wordt om de gemiste dag in te halen. Kiezen kan ook later. |
+| **Terugzetten** | De dag krijgt opnieuw de oorspronkelijke inhoud uit de planning |
 
-- Examendagen kun je niet aanpassen: die volgen de datum van het vak.
-- Aangepaste dagen hebben een stippellijn en een label (✏️, 🌴, ❌, ↩️).
-- De tabel met dagen en percentages telt altijd de echte dagen na je aanpassingen.
+- Examendagen volgen de datum van het vak en zijn niet aanpasbaar.
+- Aangepaste dagen zijn gemarkeerd met een stippellijn en een label: ✏️ aangepast, 🌴 vrij, ❌ gemist, ↩️ inhaal.
+- De samenvatting (dagen en percentage per vak) telt de werkelijke dagen na aanpassingen.
 
 ### Opnieuw maken
 
-Wijzig je een vak of een instelling, dan meldt de app dat de planning verouderd is.
-**Opnieuw maken** herberekent dan alleen de dagen vanaf vandaag:
+Na een wijziging aan vakken of instellingen meldt de app dat de planning verouderd is.
+**Opnieuw maken** herberekent alleen de dagen vanaf vandaag:
 
-- Dagen in het verleden blijven staan.
-- Jouw aanpassingen blijven staan, ook in de toekomst.
-- De nieuwe blokken worden rond je aanpassingen gelegd.
+- Dagen in het verleden blijven ongewijzigd.
+- Handmatige aanpassingen blijven ongewijzigd.
+- De nieuwe blokken worden rond die aanpassingen geplaatst.
 
-Wil je helemaal opnieuw beginnen? Gebruik **Planning volledig wissen**.
+**Planning volledig wissen** verwijdert de planning met alle aanpassingen.
 
-## Hoe de planning rekent
+## Berekening
 
-1. Elk vak krijgt een gewicht:
+1. **Gewicht per vak:**
 
    ```
    gewicht = studiepunten × (6 − beheersing)
    ```
 
-   Veel studiepunten en een slechte beheersing betekent een hoog gewicht, en dus meer dagen.
+   Veel studiepunten en een lage beheersing geven een hoog gewicht, en dus meer studiedagen.
 
-2. **Vóór het eerste examen:**
-   - De laatste dagen zijn herhaling voor het eerste examen.
+2. **Dagen vóór het eerste examen:**
+   - De laatste *h* dagen zijn herhaling voor het eerste examen.
    - De overige dagen worden volgens gewicht verdeeld over alle vakken.
-   - Elk vak krijgt één aaneengesloten blok, in examenvolgorde.
+   - Elk vak krijgt één aaneengesloten blok, in de volgorde van de examens.
 
-3. **Tussen twee examens:** alle dagen gaan naar het volgende examen. De laatste dagen daarvan zijn herhaling.
+3. **Dagen tussen twee examens:** gaan volledig naar het volgende examen. De laatste *h* dagen daarvan zijn herhaling.
 
 4. **Examendagen** zijn geen studiedagen.
 
-5. **Afronden:** eerst krijgt elk vak zijn deel naar beneden afgerond. De dagen die overblijven gaan naar de vakken met de grootste rest. Zo klopt het totaal altijd.
+5. **Afronding:** elk vak krijgt eerst zijn aandeel naar beneden afgerond. De resterende dagen gaan naar de vakken met de grootste rest. Zo is het totaal altijd exact.
 
-## Op je gsm
+### Voorbeeld
 
-De app staat gratis online via **GitHub Pages**. Dat moet je één keer zelf aanzetten op GitHub:
+Startdatum ma 4 jan, *h* = 3:
 
-1. **Settings → General** → helemaal onderaan **Change visibility** → **Public**.
-2. **Settings → Pages** → Source: **Deploy from a branch** → branch `main`, map `/ (root)` → **Save**.
-3. Wacht ongeveer een minuut. De app staat dan op <https://jefstevens23-ctrl.github.io/examenplanner/>.
-4. Open die link op je gsm en kies **Zet op beginscherm**:
-   - iPhone: in Safari via de deelknop.
-   - Android: in Chrome via het menu ⋮.
+| Vak | Studiepunten | Beheersing | Gewicht | Examen | Studiedagen | Aandeel |
+|---|---|---|---|---|---|---|
+| Statistiek | 6 | 2 | 24 | ma 18 jan | 8 | 40 % |
+| Economie | 4 | 4 | 8 | do 21 jan | 3 | 15 % |
+| Recht | 5 | 1 | 25 | di 26 jan | 9 | 45 % |
 
-Na elke merge naar `main` wordt de online versie vanzelf bijgewerkt.
+## Privacy
 
-## Goed om te weten
+- Alle gegevens worden opgeslagen in de `localStorage` van de browser.
+- Er is geen server, geen account en geen tracking. Er wordt niets verzonden.
+- Gegevens zijn gebonden aan één browser op één toestel. Ze worden niet gesynchroniseerd tussen toestellen.
+- Browsergegevens wissen of een privévenster sluiten verwijdert ze.
 
-- Je gegevens staan in de `localStorage` van je browser. Ze worden nergens naartoe gestuurd, ook niet als de app online staat.
-- Ze horen bij **één browser op één toestel**:
-  - Vakken die je op je computer invoert, zie je niet op je gsm, en omgekeerd.
-  - In een privévenster worden ze gewist wanneer je het sluit.
-  - Als je je browsergegevens wist, ben je ze kwijt.
-- Een publieke repository betekent dat iedereen de code en de geschiedenis kan lezen, ook de naam en het e-mailadres bij de commits.
+## Techniek
+
+- Eén bestand, `index.html`, met HTML, CSS en JavaScript.
+- Geen frameworks, geen afhankelijkheden, geen build-stap.
+- Gehost via GitHub Pages.
