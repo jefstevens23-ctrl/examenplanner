@@ -5,6 +5,13 @@
   <!-- Zorgt dat de pagina op een gsm op de juiste breedte getoond wordt -->
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Examenplanner</title>
+  <!-- Voor "Zet op beginscherm": naam, kleur van de balk en een icoon -->
+  <meta name="apple-mobile-web-app-title" content="Examens">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#14171c" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📚</text></svg>">
   <style>
     /* ---------- Kleuren (variabelen, zodat we ze op één plek aanpassen) ---------- */
     :root {
@@ -67,7 +74,7 @@
 
     /* ---------- Formulieren ---------- */
     label { display: block; font-weight: 600; margin-bottom: 4px; }
-    .optioneel { font-weight: 400; color: var(--zacht); }
+    .optioneel, .zacht { font-weight: 400; color: var(--zacht); }
     .veld { margin-bottom: 12px; }
     .rij { display: flex; gap: 12px; }
     .rij > .veld { flex: 1; min-width: 0; }
@@ -85,7 +92,7 @@
       background: var(--achtergrond);
       color: var(--tekst);
     }
-    input:focus, select:focus, button:focus-visible {
+    input:focus, select:focus, button:focus-visible, .dag:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 1px;
     }
@@ -101,7 +108,13 @@
     .knop-gevaar { background: transparent; color: var(--gevaar); border-color: var(--rand); }
     .knoppen { display: flex; gap: 8px; }
     .knoppen > button { flex: 1; }
+    .stapel { display: grid; gap: 8px; margin-top: 8px; }
     [hidden] { display: none !important; }
+
+    /* ---------- Kaart "Vandaag" ---------- */
+    .vandaag-taak { font-size: 1.25rem; font-weight: 700; margin-bottom: 4px; overflow-wrap: anywhere; }
+    .vandaag-soort { color: var(--zacht); margin-bottom: 12px; }
+    .vandaag-examen { border-top: 1px solid var(--rand); padding-top: 12px; overflow-wrap: anywhere; }
 
     /* ---------- Lijst met vakken ---------- */
     .lijst-zonder-bolletjes { list-style: none; margin: 0; padding: 0; }
@@ -125,6 +138,7 @@
       margin-bottom: 12px;
     }
     .melding p { margin: 0 0 8px; }
+    .melding p:last-child { margin-bottom: 0; }
 
     table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
     th, td { padding: 6px 4px; text-align: right; border-bottom: 1px solid var(--rand); }
@@ -147,28 +161,58 @@
       gap: 10px;
       align-items: flex-start;
       padding: 8px 10px;
+      border: 1px solid transparent;
       border-left: 4px solid var(--rand);   /* kleur van het vak, wordt in JS gezet */
       border-radius: 6px;
       margin-bottom: 4px;
       background: var(--achtergrond);
     }
+    .dag.klikbaar { cursor: pointer; }
+    .dag.klikbaar:hover { border-top-color: var(--rand); border-right-color: var(--rand); border-bottom-color: var(--rand); }
     .dag-datum { width: 5.2em; flex: none; color: var(--zacht); font-variant-numeric: tabular-nums; }
     .dag-vak { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-    .dag-soort { color: var(--zacht); font-size: 0.9rem; white-space: nowrap; }
+    .dag-detail { font-size: 0.9rem; color: var(--zacht); font-weight: 400; }
+    .dag-soort { color: var(--zacht); font-size: 0.9rem; text-align: right; }
     .dag.examen {
       background: var(--examen);
       border: 1px solid var(--examen-rand);
       border-left-width: 4px;
       font-weight: 700;
     }
-    .dag.examen .dag-detail { font-weight: 400; color: var(--tekst); }
+    .dag.examen .dag-detail { color: var(--tekst); }
+    /* Door jou aangepaste dagen: stippellijn rondom */
+    .dag.aangepast {
+      border-top: 1px dashed var(--zacht);
+      border-right: 1px dashed var(--zacht);
+      border-bottom: 1px dashed var(--zacht);
+    }
+    .dag.vrij .dag-vak, .dag.gemist .dag-vak { color: var(--zacht); }
     .dag.vandaag { outline: 2px solid var(--accent); }
     .dag.voorbij { opacity: 0.55; }
+
+    /* ---------- Venster om een dag aan te passen ---------- */
+    dialog {
+      border: 1px solid var(--rand);
+      border-radius: 12px;
+      background: var(--kaart);
+      color: var(--tekst);
+      padding: 16px;
+      width: min(92vw, 420px);
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
   </style>
 </head>
 <body>
   <main>
     <h1>📚 Examenplanner</h1>
+
+    <!-- ===== Vandaag ===== -->
+    <section class="kaart" id="vandaag-kaart">
+      <h2>Vandaag <span id="vandaag-datum" class="zacht"></span></h2>
+      <div id="vandaag-taak" class="vandaag-taak"></div>
+      <div id="vandaag-soort" class="vandaag-soort"></div>
+      <div id="vandaag-examen" class="vandaag-examen"></div>
+    </section>
 
     <!-- ===== Formulier om een vak toe te voegen of aan te passen ===== -->
     <section class="kaart">
@@ -230,7 +274,7 @@
     <section class="kaart">
       <h2>Planning maken</h2>
       <div class="rij">
-        <div class="veld">
+        <div class="veld" id="start-veld">
           <label for="startdatum">Startdatum</label>
           <input id="startdatum" type="date">
         </div>
@@ -246,7 +290,11 @@
           </select>
         </div>
       </div>
-      <button type="button" id="maak-planning-knop" class="knop-hoofd">Maak planning</button>
+      <p id="maken-uitleg" class="uitleg" hidden>Dagen in het verleden en jouw aanpassingen blijven staan.</p>
+      <div class="stapel">
+        <button type="button" id="maak-planning-knop" class="knop-hoofd">Maak planning</button>
+        <button type="button" id="wis-planning-knop" class="knop-gevaar" hidden>Planning volledig wissen</button>
+      </div>
     </section>
 
     <!-- ===== De planning zelf ===== -->
@@ -256,7 +304,9 @@
         <p>Je vakken of instellingen zijn gewijzigd sinds deze planning gemaakt werd.</p>
         <button type="button" id="opnieuw-knop" class="knop-zacht">Opnieuw maken</button>
       </div>
+      <div id="nog-inhalen" class="melding" hidden><p></p></div>
       <p id="planning-uitleg" class="uitleg"></p>
+      <p class="uitleg">Tik op een dag om hem aan te passen.</p>
       <table>
         <thead>
           <tr><th>Vak</th><th>Gewicht</th><th>Dagen</th><th>%</th></tr>
@@ -270,6 +320,50 @@
     </section>
   </main>
 
+  <!-- ===== Venster om één dag aan te passen ===== -->
+  <dialog id="dag-venster">
+    <h2 id="venster-titel"></h2>
+    <p id="venster-status" class="uitleg"></p>
+
+    <div id="venster-hoofd">
+      <div id="venster-vak-rij">
+        <div class="rij">
+          <div class="veld">
+            <label for="venster-vak">Vak</label>
+            <select id="venster-vak"></select>
+          </div>
+          <div class="veld">
+            <label for="venster-soort">Soort</label>
+            <select id="venster-soort">
+              <option value="studie">studie</option>
+              <option value="herhaling">herhaling</option>
+            </select>
+          </div>
+        </div>
+        <button type="button" id="venster-vak-opslaan" class="knop-hoofd">Vak opslaan</button>
+      </div>
+      <div class="stapel">
+        <button type="button" id="venster-vrij" class="knop-zacht">🌴 Vrije dag</button>
+        <button type="button" id="venster-gemist" class="knop-zacht">❌ Gemist</button>
+        <button type="button" id="venster-inhaal-kiezen" class="knop-zacht">↩️ Inhaaldag kiezen</button>
+        <button type="button" id="venster-terug" class="knop-zacht">Terugzetten naar de planning</button>
+      </div>
+    </div>
+
+    <div id="venster-inhalen" hidden>
+      <label for="inhaal-dag">Welke dag geef je op om deze dag in te halen?</label>
+      <select id="inhaal-dag"></select>
+      <div class="stapel">
+        <button type="button" id="inhaal-bevestig" class="knop-hoofd">Inhalen op die dag</button>
+        <button type="button" id="inhaal-later" class="knop-zacht">Later kiezen</button>
+      </div>
+    </div>
+
+    <div class="stapel">
+      <button type="button" id="venster-sluit" class="knop-zacht">Sluiten</button>
+    </div>
+  </dialog>
+
   <script>
     // ---------------------------------------------------------------
     // 1. Gegevens
@@ -279,9 +373,17 @@
     //   beheersing: 2, tijdstip: "09:00", lokaal: "Aula A" }
     //
     // De planning is een vaste lijst dagen die we één keer maken en bewaren:
-    // { startdatum, herhalingsdagen, vingerafdruk,
-    //   dagen: [ { datum: "2027-01-04", vakId: "abc", soort: "studie" | "herhaling" | "examen" } ] }
-    // Zo kan je later (stap 3) één dag aanpassen zonder dat de rest verschuift.
+    // { startdatum, herhalingsdagen, vingerafdruk, dagen: [ dag, dag, ... ] }
+    //
+    // Eén dag ziet er zo uit:
+    // { datum: "2027-01-04", vakId: "abc",
+    //   soort: "studie" | "herhaling" | "examen" | "vrij" | "gemist",
+    //   aangepast: true,                     // door jou gewijzigd
+    //   was: { vakId, soort },               // wat de planning oorspronkelijk zei
+    //   gemisteSoort: "studie",              // bij een gemiste dag: wat je had moeten doen
+    //   ingehaaldOp: "2027-01-12",           // bij een gemiste dag: de inhaaldag
+    //   inhaalVoor: "2027-01-04",            // bij een inhaaldag: de gemiste dag
+    //   voorInhaal: { ... } }                // bij een inhaaldag: hoe de dag eruitzag vóór het inhalen
     const SLEUTEL_VAKKEN = "examenplanner.vakken";
     const SLEUTEL_INSTELLINGEN = "examenplanner.instellingen";
     const SLEUTEL_PLANNING = "examenplanner.planning";
@@ -305,7 +407,8 @@
     // Schrijf iets naar localStorage. JSON.stringify maakt er tekst van.
     function bewaar(sleutel, waarde) {
       try {
-        localStorage.setItem(sleutel, JSON.stringify(waarde));
+        if (waarde === null) localStorage.removeItem(sleutel);
+        else localStorage.setItem(sleutel, JSON.stringify(waarde));
       } catch (fout) {
         alert("Opslaan in de browser is mislukt. Je wijzigingen gaan verloren bij herladen.");
       }
@@ -399,8 +502,19 @@
       return delen;
     }
 
+    // Alle datums van "van" (inbegrepen) tot "tot" (niet inbegrepen),
+    // behalve de datums in "bezet" (dagen die je zelf aangepast hebt).
+    function beschikbareDagen(van, tot, bezet) {
+      const lijst = [];
+      for (let d = van; d < tot; d = volgendeDag(d)) {
+        if (!bezet.has(d)) lijst.push(d);
+      }
+      return lijst;
+    }
+
     // Pure rekenfunctie: geeft de lijst dagen terug, tekent niets.
-    function berekenPlanning(alleVakken, startdatum, h) {
+    // "bezet" = datums die al vastliggen; die worden overgeslagen.
+    function berekenPlanning(alleVakken, startdatum, h, bezet = new Set()) {
       // Enkel examens op of na de startdatum, gesorteerd op datum.
       const komend = alleVakken
         .filter(v => v.datum >= startdatum)
@@ -414,36 +528,24 @@
 
       // --- Blok 0: van de startdatum tot de dag vóór het eerste examen ---
       const eerste = komend[0];
-      const dagenBlok0 = aantalDagen(startdatum, eerste.datum);
-      const herhaling0 = Math.min(h, dagenBlok0);     // herhaling vak 1 aan het einde
-      const rest = dagenBlok0 - herhaling0;           // R: te verdelen volgens gewicht
-      const blokken = verdeelVolgensGewicht(rest, komend.map(gewicht));
+      const blok0 = beschikbareDagen(startdatum, eerste.datum, bezet);
+      const herhaling0 = Math.min(h, blok0.length);    // herhaling vak 1 aan het einde
+      const blokken = verdeelVolgensGewicht(blok0.length - herhaling0, komend.map(gewicht));
 
-      let dag = startdatum;
+      let p = 0; // welke dag van blok 0 is de volgende?
       // Blokken in examenvolgorde: eerst vak 1, dan vak 2, ...
       komend.forEach((vak, i) => {
-        for (let k = 0; k < blokken[i]; k++) {
-          voegToe(dag, vak, "studie");
-          dag = volgendeDag(dag);
-        }
+        for (let k = 0; k < blokken[i]; k++) voegToe(blok0[p++], vak, "studie");
       });
-      for (let k = 0; k < herhaling0; k++) {
-        voegToe(dag, eerste, "herhaling");
-        dag = volgendeDag(dag);
-      }
+      while (p < blok0.length) voegToe(blok0[p++], eerste, "herhaling");
 
       // --- Examens en tussenblokken ---
       komend.forEach((vak, i) => {
         if (i > 0) {
-          const vorige = komend[i - 1].datum;
           // Alle dagen tussen twee examens gaan naar het volgende examen.
           // De laatste h dagen daarvan zijn herhaling.
-          let d = volgendeDag(vorige);
-          const lengte = Math.max(0, aantalDagen(d, vak.datum));
-          for (let k = 0; k < lengte; k++) {
-            voegToe(d, vak, k >= lengte - h ? "herhaling" : "studie");
-            d = volgendeDag(d);
-          }
+          const tussen = beschikbareDagen(volgendeDag(komend[i - 1].datum), vak.datum, bezet);
+          tussen.forEach((d, k) => voegToe(d, vak, k >= tussen.length - h ? "herhaling" : "studie"));
         }
         voegToe(vak.datum, vak, "examen");
       });
@@ -462,7 +564,191 @@
     }
 
     // ---------------------------------------------------------------
-    // 4. De vakkenlijst tonen
+    // 4. Zelf aanpassen (stap 3)
+    // ---------------------------------------------------------------
+    // Zoek de (niet-examen)dag met deze datum in de planning.
+    function vindDag(datum) {
+      return planning ? planning.dagen.find(d => d.datum === datum && d.soort !== "examen") : undefined;
+    }
+
+    // Onthoud bij de eerste aanpassing wat de planning oorspronkelijk zei.
+    function markeerAangepast(dag) {
+      if (!dag.aangepast) {
+        dag.was = { vakId: dag.vakId, soort: dag.soort };
+        dag.aangepast = true;
+      }
+    }
+
+    // Vervang alle velden van een dag (behalve de datum) door "toestand".
+    function zetToestand(dag, toestand) {
+      for (const sleutel of Object.keys(dag)) {
+        if (sleutel !== "datum") delete dag[sleutel];
+      }
+      Object.assign(dag, JSON.parse(JSON.stringify(toestand)));
+    }
+
+    // Verbreek de koppeling "gemist ↔ inhaaldag" voor we een dag wijzigen.
+    function ontkoppel(dag) {
+      if (dag.inhaalVoor) {
+        // Deze dag was een inhaaldag: de gemiste dag moet opnieuw ingehaald worden.
+        const gemist = vindDag(dag.inhaalVoor);
+        if (gemist) delete gemist.ingehaaldOp;
+        delete dag.inhaalVoor;
+        delete dag.voorInhaal;
+      }
+      if (dag.ingehaaldOp) {
+        // Deze dag was gemist en al ingehaald: de inhaaldag krijgt zijn oude inhoud terug.
+        const inhaal = vindDag(dag.ingehaaldOp);
+        if (inhaal && inhaal.voorInhaal) zetToestand(inhaal, inhaal.voorInhaal);
+        delete dag.ingehaaldOp;
+      }
+    }
+
+    function wijzigVak(dag, vakId, soort) {
+      ontkoppel(dag);
+      markeerAangepast(dag);
+      dag.vakId = vakId;
+      dag.soort = soort;
+      delete dag.gemisteSoort;
+    }
+
+    function maakVrij(dag) {
+      ontkoppel(dag);
+      markeerAangepast(dag);
+      dag.soort = "vrij";
+      delete dag.gemisteSoort;
+    }
+
+    function markeerGemist(dag) {
+      ontkoppel(dag);
+      const vorigeSoort = dag.soort;
+      markeerAangepast(dag);
+      dag.gemisteSoort = vorigeSoort;
+      dag.soort = "gemist";
+    }
+
+    // De gemiste dag inhalen op "inhaal": die dag geef je op.
+    function inhalen(gemist, inhaal) {
+      const { datum, ...voorInhaal } = inhaal;  // kopie van hoe de dag nu is
+      markeerAangepast(inhaal);
+      inhaal.voorInhaal = voorInhaal;
+      inhaal.vakId = gemist.vakId;
+      inhaal.soort = gemist.gemisteSoort || "studie";
+      inhaal.inhaalVoor = gemist.datum;
+      gemist.ingehaaldOp = inhaal.datum;
+    }
+
+    function zetTerug(dag) {
+      const was = dag.was;
+      ontkoppel(dag);
+      zetToestand(dag, { vakId: was.vakId, soort: was.soort });
+    }
+
+    // Dagen die je kan opgeven om een gemiste dag in te halen:
+    // komende studie- of herhalingsdagen die nog geen inhaaldag zijn.
+    function inhaalKandidaten(gemist) {
+      const vandaag = vandaagISO();
+      return planning.dagen.filter(d =>
+        (d.soort === "studie" || d.soort === "herhaling") &&
+        d.datum >= vandaag && d.datum !== gemist.datum && !d.inhaalVoor);
+    }
+
+    // "Opnieuw maken": herbereken vanaf vandaag, maar laat het verleden
+    // en jouw aanpassingen staan. Aangepaste dagen tellen als "bezet".
+    function herberekenPlanning() {
+      const vandaag = vandaagISO();
+      const start = planning.startdatum > vandaag ? planning.startdatum : vandaag;
+      if (!confirm("Planning opnieuw maken vanaf " + mooieDatum(start) + "?\n" +
+                   "Dagen in het verleden en jouw aanpassingen blijven staan.")) return;
+
+      const h = instellingen.herhalingsdagen;
+      // Valt een aangepaste dag nu op een examendag? Dan wijkt hij voor het examen.
+      const examenDatums = new Set(vakken.filter(v => v.datum >= start).map(v => v.datum));
+      for (const d of planning.dagen) {
+        if (d.datum >= start && d.aangepast && examenDatums.has(d.datum)) ontkoppel(d);
+      }
+      const behouden = planning.dagen.filter(d =>
+        d.datum < start || (d.aangepast && !examenDatums.has(d.datum)));
+      const bezet = new Set(behouden.filter(d => d.datum >= start).map(d => d.datum));
+      const nieuw = berekenPlanning(vakken, start, h, bezet);
+
+      planning.dagen = [...behouden, ...nieuw].sort((a, b) => a.datum.localeCompare(b.datum));
+      planning.herhalingsdagen = h;
+      planning.vingerafdruk = maakVingerafdruk();
+      bewaar(SLEUTEL_PLANNING, planning);
+      toonAlles();
+    }
+
+    // ---------------------------------------------------------------
+    // 5. Kaart "Vandaag"
+    // ---------------------------------------------------------------
+    function zoekVak(id) {
+      return vakken.find(v => v.id === id);
+    }
+
+    function vakNaam(id) {
+      const vak = zoekVak(id);
+      return vak ? vak.naam : "(verwijderd vak)";
+    }
+
+    function examenDetails(vak) {
+      return [vak.tijdstip, vak.lokaal].filter(Boolean).join(" · ");
+    }
+
+    function toonVandaag() {
+      const vandaag = vandaagISO();
+      const kleurVan = kleurenVanPlanning();
+      document.getElementById("vandaag-datum").textContent = mooieDatum(vandaag, false);
+      const taak = document.getElementById("vandaag-taak");
+      const soort = document.getElementById("vandaag-soort");
+      taak.innerHTML = "";
+      soort.textContent = "";
+
+      const examensVandaag = vakken.filter(v => v.datum === vandaag);
+      const dag = vindDag(vandaag);
+
+      if (examensVandaag.length) {
+        taak.textContent = "📝 Examen " + examensVandaag.map(v => v.naam).join(" en ");
+        soort.textContent = examensVandaag.map(examenDetails).filter(Boolean).join(" | ") || "Succes!";
+      } else if (!planning) {
+        taak.textContent = "Nog geen planning";
+        soort.textContent = "Voeg je vakken toe en druk op \"Maak planning\".";
+      } else if (!dag) {
+        taak.textContent = "Niets gepland";
+      } else if (dag.soort === "vrij") {
+        taak.textContent = "🌴 Vrije dag";
+      } else {
+        taak.append(kleurbol(kleurVan[dag.vakId]), vakNaam(dag.vakId));
+        const teksten = {
+          studie: "Studie",
+          herhaling: "🔁 Herhaling",
+          gemist: "❌ Gemist"
+        };
+        soort.textContent = teksten[dag.soort] + (dag.inhaalVoor ? " · ↩️ inhaaldag" : "");
+      }
+
+      // Volgend examen (na vandaag)
+      const examen = document.getElementById("vandaag-examen");
+      examen.innerHTML = "";
+      const komend = vakken.filter(v => v.datum > vandaag).sort((a, b) => a.datum.localeCompare(b.datum));
+      if (!komend.length) {
+        examen.textContent = "Geen examens meer gepland.";
+        return;
+      }
+      const eerste = komend.filter(v => v.datum === komend[0].datum); // misschien twee op dezelfde dag
+      const kop = document.createElement("div");
+      kop.append("Volgend examen: ");
+      const sterk = document.createElement("strong");
+      sterk.textContent = eerste.map(v => v.naam).join(" en ");
+      kop.append(sterk, " · " + aftelTekst(dagenTot(eerste[0].datum)));
+      const detail = document.createElement("div");
+      detail.className = "zacht";
+      detail.textContent = [mooieDatum(eerste[0].datum), ...eerste.map(examenDetails)].filter(Boolean).join(" · ");
+      examen.append(kop, detail);
+    }
+
+    // ---------------------------------------------------------------
+    // 6. De vakkenlijst tonen
     // ---------------------------------------------------------------
     const lijst = document.getElementById("lijst");
     const leegMelding = document.getElementById("leeg");
@@ -526,10 +812,38 @@
     }
 
     // ---------------------------------------------------------------
-    // 5. De planning tonen
+    // 7. De planning tonen
     // ---------------------------------------------------------------
     // Elk vak krijgt een eigen kleur, zodat je de blokken meteen ziet.
     const KLEUREN = ["#2f6fde", "#e07b24", "#2e9e5b", "#b8429e", "#8a63d2", "#c9a227", "#1f9fae", "#d64545"];
+
+    // Vakken in de volgorde van hun examen.
+    function vakVolgorde() {
+      if (!planning) return [];
+      return planning.dagen.filter(d => d.soort === "examen").map(d => d.vakId);
+    }
+
+    function kleurenVanPlanning() {
+      const kleurVan = {};
+      vakVolgorde().forEach((id, i) => { kleurVan[id] = KLEUREN[i % KLEUREN.length]; });
+      return kleurVan;
+    }
+
+    function kleurbol(kleur) {
+      const bol = document.createElement("span");
+      bol.className = "kleurbol";
+      bol.style.background = kleur || "var(--rand)";
+      return bol;
+    }
+
+    function toonPlanningMaken() {
+      const bestaat = Boolean(planning);
+      document.getElementById("start-veld").hidden = bestaat;
+      document.getElementById("maken-uitleg").hidden = !bestaat;
+      document.getElementById("wis-planning-knop").hidden = !bestaat;
+      document.getElementById("maak-planning-knop").textContent =
+        bestaat ? "Opnieuw maken (vanaf vandaag)" : "Maak planning";
+    }
 
     function toonPlanning() {
       const kaart = document.getElementById("planning-kaart");
@@ -540,35 +854,29 @@
       kaart.hidden = false;
 
       document.getElementById("verouderd").hidden = planning.vingerafdruk === maakVingerafdruk();
+
+      const open = planning.dagen.filter(d => d.soort === "gemist" && !d.ingehaaldOp);
+      const meldingInhalen = document.getElementById("nog-inhalen");
+      meldingInhalen.hidden = open.length === 0;
+      meldingInhalen.firstElementChild.textContent = open.length === 1
+        ? "Je hebt 1 gemiste dag die nog niet ingehaald is. Tik erop om een inhaaldag te kiezen."
+        : "Je hebt " + open.length + " gemiste dagen die nog niet ingehaald zijn. Tik erop om een inhaaldag te kiezen.";
+
       document.getElementById("planning-uitleg").textContent =
         "Elk vak krijgt een gewicht = studiepunten × (6 − beheersing); " +
         "de dagen vóór je eerste examen worden in blokken volgens dat gewicht verdeeld, " +
         "de dagen tussen twee examens gaan naar het volgende examen, " +
         "en de laatste " + planning.herhalingsdagen + " dagen vóór elk examen zijn herhaling.";
 
-      // Vakken in de volgorde van hun examen, elk met een kleur.
-      const vakVolgorde = planning.dagen.filter(d => d.soort === "examen").map(d => d.vakId);
-      const kleurVan = {};
-      vakVolgorde.forEach((id, i) => { kleurVan[id] = KLEUREN[i % KLEUREN.length]; });
-
-      toonSamenvatting(vakVolgorde, kleurVan);
+      const kleurVan = kleurenVanPlanning();
+      toonSamenvatting(kleurVan);
       toonKalender(kleurVan);
     }
 
-    function zoekVak(id) {
-      return vakken.find(v => v.id === id);
-    }
-
-    function kleurbol(kleur) {
-      const bol = document.createElement("span");
-      bol.className = "kleurbol";
-      bol.style.background = kleur;
-      return bol;
-    }
-
     // Tabel: per vak het gewicht, het aantal studiedagen en het percentage.
-    // We tellen de bewaarde dagen, zodat dit ook klopt na aanpassingen (stap 3).
-    function toonSamenvatting(vakVolgorde, kleurVan) {
+    // We tellen de echte, bewaarde dagen: vrije en gemiste dagen tellen niet mee,
+    // inhaaldagen wel.
+    function toonSamenvatting(kleurVan) {
       const tbody = document.getElementById("samenvatting");
       tbody.innerHTML = "";
 
@@ -576,7 +884,7 @@
       const totaal = studiedagen.length;
       let totaalGewicht = 0;
 
-      for (const id of vakVolgorde) {
+      for (const id of vakVolgorde()) {
         const vak = zoekVak(id);
         const aantal = studiedagen.filter(d => d.vakId === id).length;
         const g = vak ? gewicht(vak) : 0;
@@ -584,7 +892,7 @@
 
         const tr = document.createElement("tr");
         const tdNaam = document.createElement("td");
-        tdNaam.append(kleurbol(kleurVan[id]), vak ? vak.naam : "(verwijderd vak)");
+        tdNaam.append(kleurbol(kleurVan[id]), vakNaam(id));
         const tdGewicht = document.createElement("td");
         tdGewicht.textContent = vak ? g : "–";
         const tdDagen = document.createElement("td");
@@ -619,63 +927,198 @@
           weekLijst.className = "lijst-zonder-bolletjes";
           kalender.append(titel, weekLijst);
         }
-
-        const vak = zoekVak(dag.vakId);
-        const naam = vak ? vak.naam : "(verwijderd vak)";
-
-        const li = document.createElement("li");
-        li.className = "dag " + dag.soort +
-          (dag.datum === vandaag ? " vandaag" : "") +
-          (dag.datum < vandaag ? " voorbij" : "");
-        li.style.borderLeftColor = kleurVan[dag.vakId] || "var(--rand)";
-
-        const datum = document.createElement("span");
-        datum.className = "dag-datum";
-        // Twee examens op dezelfde dag: de datum maar één keer tonen.
-        datum.textContent = dag.datum === vorigeDatum ? "" : mooieDatum(dag.datum, false);
+        weekLijst.appendChild(maakDagElement(dag, kleurVan, vandaag, dag.datum === vorigeDatum));
         vorigeDatum = dag.datum;
-
-        const inhoud = document.createElement("span");
-        inhoud.className = "dag-vak";
-
-        if (dag.soort === "examen") {
-          inhoud.append("📝 Examen " + naam);
-          const details = [vak && vak.tijdstip, vak && vak.lokaal].filter(Boolean);
-          if (details.length) {
-            const detail = document.createElement("div");
-            detail.className = "dag-detail";
-            detail.textContent = details.join(" · ");
-            inhoud.appendChild(detail);
-          }
-        } else {
-          inhoud.append(naam);
-        }
-
-        li.append(datum, inhoud);
-
-        if (dag.soort === "herhaling") {
-          const soort = document.createElement("span");
-          soort.className = "dag-soort";
-          soort.textContent = "🔁 herhaling";
-          li.appendChild(soort);
-        }
-        if (dag.datum === vandaag && dag.soort !== "examen") {
-          const label = document.createElement("span");
-          label.className = "dag-soort";
-          label.textContent = "vandaag";
-          li.appendChild(label);
-        }
-        weekLijst.appendChild(li);
       }
     }
 
+    function maakDagElement(dag, kleurVan, vandaag, zelfdeDatumAlsVorige) {
+      const naam = vakNaam(dag.vakId);
+      const vak = zoekVak(dag.vakId);
+
+      const li = document.createElement("li");
+      li.className = "dag " + dag.soort +
+        (dag.aangepast ? " aangepast" : "") +
+        (dag.datum === vandaag ? " vandaag" : "") +
+        (dag.datum < vandaag ? " voorbij" : "");
+      li.style.borderLeftColor = dag.soort === "vrij" ? "var(--rand)" : (kleurVan[dag.vakId] || "var(--rand)");
+
+      const datum = document.createElement("span");
+      datum.className = "dag-datum";
+      // Twee examens op dezelfde dag: de datum maar één keer tonen.
+      datum.textContent = zelfdeDatumAlsVorige ? "" : mooieDatum(dag.datum, false);
+
+      const inhoud = document.createElement("span");
+      inhoud.className = "dag-vak";
+      const labels = [];   // korte labels rechts, bv. "🔁 herhaling"
+      let detail = "";     // extra regel onder de naam
+
+      if (dag.soort === "examen") {
+        inhoud.append("📝 Examen " + naam);
+        detail = vak ? examenDetails(vak) : "";
+      } else if (dag.soort === "vrij") {
+        inhoud.append("🌴 Vrij");
+      } else if (dag.soort === "gemist") {
+        const doorgehaald = document.createElement("s");
+        doorgehaald.textContent = naam;
+        inhoud.append(doorgehaald);
+        labels.push("❌ gemist");
+        detail = dag.ingehaaldOp ? "ingehaald op " + mooieDatum(dag.ingehaaldOp, false) : "nog in te halen";
+      } else {
+        inhoud.append(naam);
+        if (dag.soort === "herhaling") labels.push("🔁 herhaling");
+      }
+
+      if (dag.inhaalVoor) {
+        labels.push("↩️ inhaal");
+        detail = "inhaal voor " + mooieDatum(dag.inhaalVoor, false);
+      } else if (dag.aangepast && dag.soort !== "gemist" && dag.soort !== "vrij") {
+        labels.push("✏️ aangepast");
+      }
+      if (dag.datum === vandaag && dag.soort !== "examen") labels.push("vandaag");
+
+      if (detail) {
+        const regel = document.createElement("div");
+        regel.className = "dag-detail";
+        regel.textContent = detail;
+        inhoud.appendChild(regel);
+      }
+      li.append(datum, inhoud);
+      if (labels.length) {
+        const soort = document.createElement("span");
+        soort.className = "dag-soort";
+        soort.textContent = labels.join(" · ");
+        li.appendChild(soort);
+      }
+
+      // Examendagen volgen de datum van het vak; alle andere dagen kun je aanpassen.
+      if (dag.soort !== "examen") {
+        li.classList.add("klikbaar");
+        li.tabIndex = 0;
+        li.setAttribute("role", "button");
+        li.setAttribute("aria-label", mooieDatum(dag.datum) + ": " + naam + ". Tik om aan te passen.");
+        li.addEventListener("click", () => openVenster(dag.datum));
+        li.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openVenster(dag.datum); }
+        });
+      }
+      return li;
+    }
+
     function toonAlles() {
+      toonVandaag();
       toonVakken();
+      toonPlanningMaken();
       toonPlanning();
     }
 
     // ---------------------------------------------------------------
-    // 6. Formulier: vakken toevoegen en aanpassen
+    // 8. Venster om één dag aan te passen
+    // ---------------------------------------------------------------
+    const venster = document.getElementById("dag-venster");
+    const vensterVak = document.getElementById("venster-vak");
+    const vensterSoort = document.getElementById("venster-soort");
+    const inhaalKeuze = document.getElementById("inhaal-dag");
+    let vensterDatum = null; // datum van de dag die open staat
+
+    function beschrijf(vakId, soort) {
+      if (soort === "vrij") return "vrije dag";
+      return vakNaam(vakId) + " · " + soort;
+    }
+
+    function openVenster(datum) {
+      const dag = vindDag(datum);
+      if (!dag) return;
+      vensterDatum = datum;
+
+      document.getElementById("venster-titel").textContent = mooieDatum(datum);
+      let status = "Nu: " + beschrijf(dag.vakId, dag.soort);
+      if (dag.aangepast) status += " (oorspronkelijk: " + beschrijf(dag.was.vakId, dag.was.soort) + ")";
+      document.getElementById("venster-status").textContent = status;
+
+      // Enkel vakken waarvan het examen nog na deze dag komt.
+      const mogelijk = vakken
+        .filter(v => v.datum > datum)
+        .sort((a, b) => a.datum.localeCompare(b.datum));
+      vensterVak.innerHTML = "";
+      for (const v of mogelijk) {
+        const optie = document.createElement("option");
+        optie.value = v.id;
+        optie.textContent = v.naam;
+        vensterVak.appendChild(optie);
+      }
+      if (mogelijk.some(v => v.id === dag.vakId)) vensterVak.value = dag.vakId;
+      vensterSoort.value = dag.soort === "herhaling" ? "herhaling" : "studie";
+
+      const isVakDag = dag.soort === "studie" || dag.soort === "herhaling";
+      document.getElementById("venster-vak-rij").hidden = mogelijk.length === 0;
+      document.getElementById("venster-vrij").hidden = dag.soort === "vrij";
+      document.getElementById("venster-gemist").hidden = !isVakDag;
+      document.getElementById("venster-inhaal-kiezen").hidden = !(dag.soort === "gemist" && !dag.ingehaaldOp);
+      document.getElementById("venster-terug").hidden = !dag.aangepast;
+      document.getElementById("venster-hoofd").hidden = false;
+      document.getElementById("venster-inhalen").hidden = true;
+
+      venster.showModal();
+    }
+
+    // Wijziging bewaren, alles opnieuw tekenen en het venster sluiten.
+    function bewaarAanpassing(sluiten = true) {
+      bewaar(SLEUTEL_PLANNING, planning);
+      toonAlles();
+      if (sluiten) venster.close();
+    }
+
+    function toonInhaalKeuze() {
+      const gemist = vindDag(vensterDatum);
+      const kandidaten = inhaalKandidaten(gemist);
+      if (!kandidaten.length) {
+        alert("Er zijn geen komende studiedagen die je kan opgeven.");
+        venster.close();
+        return;
+      }
+      inhaalKeuze.innerHTML = "";
+      for (const d of kandidaten) {
+        const optie = document.createElement("option");
+        optie.value = d.datum;
+        optie.textContent = mooieDatum(d.datum, false) + " – " + beschrijf(d.vakId, d.soort);
+        inhaalKeuze.appendChild(optie);
+      }
+      document.getElementById("venster-status").textContent =
+        "Gemist: " + vakNaam(gemist.vakId) + ". Kies de dag die je opgeeft; daar studeer je dan " +
+        vakNaam(gemist.vakId) + ".";
+      document.getElementById("venster-hoofd").hidden = true;
+      document.getElementById("venster-inhalen").hidden = false;
+    }
+
+    document.getElementById("venster-vak-opslaan").addEventListener("click", () => {
+      if (!vensterVak.value) return;
+      wijzigVak(vindDag(vensterDatum), vensterVak.value, vensterSoort.value);
+      bewaarAanpassing();
+    });
+    document.getElementById("venster-vrij").addEventListener("click", () => {
+      maakVrij(vindDag(vensterDatum));
+      bewaarAanpassing();
+    });
+    document.getElementById("venster-gemist").addEventListener("click", () => {
+      markeerGemist(vindDag(vensterDatum));
+      bewaarAanpassing(false);
+      toonInhaalKeuze();     // meteen een inhaaldag laten kiezen
+    });
+    document.getElementById("venster-inhaal-kiezen").addEventListener("click", toonInhaalKeuze);
+    document.getElementById("inhaal-bevestig").addEventListener("click", () => {
+      inhalen(vindDag(vensterDatum), vindDag(inhaalKeuze.value));
+      bewaarAanpassing();
+    });
+    document.getElementById("inhaal-later").addEventListener("click", () => venster.close());
+    document.getElementById("venster-terug").addEventListener("click", () => {
+      zetTerug(vindDag(vensterDatum));
+      bewaarAanpassing();
+    });
+    document.getElementById("venster-sluit").addEventListener("click", () => venster.close());
+
+    // ---------------------------------------------------------------
+    // 9. Formulier: vakken toevoegen en aanpassen
     // ---------------------------------------------------------------
     const formulier = document.getElementById("formulier");
     const veldNaam = document.getElementById("naam");
@@ -749,7 +1192,7 @@
     }
 
     // ---------------------------------------------------------------
-    // 7. Planning maken
+    // 10. Planning maken, opnieuw maken en wissen
     // ---------------------------------------------------------------
     const veldStart = document.getElementById("startdatum");
     const veldHerhaling = document.getElementById("herhalingsdagen");
@@ -764,27 +1207,35 @@
     });
 
     function maakPlanning() {
+      if (planning) { herberekenPlanning(); return; }  // bestaande planning: niets wissen
+
       const start = veldStart.value || vandaagISO();
       const h = instellingen.herhalingsdagen;
       const dagen = berekenPlanning(vakken, start, h);
-
       if (dagen.length === 0) {
         alert("Er zijn geen examens op of na de startdatum.");
         return;
       }
-      if (planning && !confirm("Je huidige planning wordt vervangen. Doorgaan?")) return;
-
       planning = { startdatum: start, herhalingsdagen: h, vingerafdruk: maakVingerafdruk(), dagen };
       bewaar(SLEUTEL_PLANNING, planning);
-      toonPlanning();
+      toonAlles();
       document.getElementById("planning-kaart").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function wisPlanning() {
+      if (!confirm("De volledige planning wissen, ook al je aanpassingen? Dit kan je niet ongedaan maken.")) return;
+      planning = null;
+      bewaar(SLEUTEL_PLANNING, null);
+      veldStart.value = vandaagISO();
+      toonAlles();
     }
 
     document.getElementById("maak-planning-knop").addEventListener("click", maakPlanning);
     document.getElementById("opnieuw-knop").addEventListener("click", maakPlanning);
+    document.getElementById("wis-planning-knop").addEventListener("click", wisPlanning);
 
     // ---------------------------------------------------------------
-    // 8. Start: toon wat er al bewaard was
+    // 11. Start: toon wat er al bewaard was
     // ---------------------------------------------------------------
     toonAlles();
   </script>

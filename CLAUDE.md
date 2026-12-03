@@ -15,7 +15,8 @@
 - Push nooit rechtstreeks naar `main`.
 - Maak commits met een duidelijke beschrijving en push ze naar je eigen branch.
 - Maak na elke afgeronde stap een pull request naar `main`.
-- De gebruiker kijkt de pull request zelf na en merget hem. Merge nooit zelf.
+- Je mag de pull request zelf mergen (gewone merge, geen squash of rebase), maar pas zodra alles getest is en werkt.
+- Geef na het mergen een korte samenvatting van wat je gemerged hebt.
 - Gebruik nooit force-push.
 - Herschrijf nooit de geschiedenis (geen rebase, geen amend van gepushte commits).
 - Leg in eenvoudige taal uit wat je met Git doet.
