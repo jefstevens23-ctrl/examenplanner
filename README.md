@@ -9,7 +9,7 @@ De planning verschijnt als kalender per dag en kan achteraf handmatig aangepast 
 
 - **Vakken beheren:** naam, studiepunten, examendatum, tijdstip, lokaal en beheersing (1 = slecht, 5 = goed).
 - **Planning:** aaneengesloten studieblokken per vak, met herhalingsdagen vlak voor elk examen.
-- **Kalender:** per week, met een kleur per vak. Examendagen tonen tijdstip en lokaal.
+- **Kalender:** maandoverzicht (maandag tot zondag) of lijst per week, met een kleur per vak. Examendagen tonen tijdstip en lokaal.
 - **Vandaag:** het vak van de dag en het aantal dagen tot het volgende examen.
 - **Handmatig aanpassen:** een dag een ander vak geven, als vrije dag markeren, of als gemist markeren en inhalen.
 - **Lokale opslag:** alle gegevens blijven in de browser.
@@ -27,7 +27,7 @@ De app werkt ook op een smartphone en kan via de browser aan het beginscherm toe
 
 ### Dagen aanpassen
 
-Tik of klik op een dag in de kalender:
+Tik of klik op een dag in de kalender, in de maand- of de lijstweergave:
 
 | Actie | Resultaat |
 |---|---|

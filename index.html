@@ -190,6 +190,100 @@
     .dag.vandaag { outline: 2px solid var(--accent); }
     .dag.voorbij { opacity: 0.55; }
 
+    /* ---------- Keuze: maand of lijst ---------- */
+    .weergave-keuze {
+      display: flex;
+      border: 1px solid var(--rand);
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 4px;
+    }
+    .weergave-keuze button { flex: 1; border-radius: 0; background: transparent; color: var(--tekst); }
+    .weergave-keuze button[aria-pressed="true"] { background: var(--accent); color: var(--accent-tekst); }
+
+    /* ---------- Maandweergave ---------- */
+    .maand { margin: 20px 0 8px; }
+    .maand-kop {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-family: Georgia, "Times New Roman", serif;
+      letter-spacing: 0.12em;
+      font-size: 0.85rem;
+      margin-bottom: 10px;
+    }
+    .maand-kop span { white-space: nowrap; }
+    .maand-kop b {
+      font-weight: 400;
+      letter-spacing: 0.04em;
+      border-bottom: 1px solid var(--zacht);   /* zoals de invullijn op papier */
+      padding: 0 6px;
+    }
+    .weekdagen, .raster { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .weekdagen {
+      font-size: 0.6rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-align: center;
+      margin-bottom: 4px;
+    }
+    /* Op een smal scherm: korte namen (MA, DI ... en de eerste letters van een vak) */
+    .weekdagen .kort, .chip .kort { display: none; }
+    @media (max-width: 520px) {
+      .weekdagen .lang, .chip .lang { display: none; }
+      .weekdagen .kort, .chip .kort { display: inline; }
+      .chip { font-size: 0.65rem; }
+    }
+    /* Dunne lijnen tussen de vakjes: 1px tussenruimte op een gekleurde achtergrond */
+    .raster {
+      gap: 1px;
+      background: var(--rand);
+      border: 1px solid var(--rand);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .cel {
+      background: var(--kaart);
+      min-height: 72px;
+      padding: 4px;
+      min-width: 0;
+    }
+    .cel.buiten { background: var(--achtergrond); }   /* vakje van een andere maand */
+    .cel.klikbaar { cursor: pointer; }
+    .cel.klikbaar:hover { background: var(--achtergrond); }
+    .cel.voorbij { opacity: 0.55; }
+    .cel-nr {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px; height: 22px;
+      border-radius: 50%;
+      background: var(--verlopen);
+      color: var(--zacht);
+      font-size: 0.7rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .cel.vandaag .cel-nr { background: var(--accent); color: var(--accent-tekst); font-weight: 700; }
+    .chip {
+      margin-top: 3px;
+      padding: 2px 3px;
+      border-radius: 4px;
+      border-left: 3px solid var(--rand);   /* kleur van het vak, wordt in JS gezet */
+      font-size: 0.68rem;
+      line-height: 1.2;
+      overflow-wrap: anywhere;
+      hyphens: auto;
+      /* hoogstens 3 regels, daarna "..." */
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .chip.examen { background: var(--examen); border: 1px solid var(--examen-rand); border-left-width: 3px; font-weight: 700; }
+    .chip.vrij, .chip.gemist { color: var(--zacht); }
+    .chip.aangepast { outline: 1px dashed var(--zacht); outline-offset: -1px; }
+    .chip-tijd { font-weight: 400; font-size: 0.85em; white-space: nowrap; letter-spacing: -0.02em; }
+
     /* ---------- Venster om een dag aan te passen ---------- */
     dialog {
       border: 1px solid var(--rand);
@@ -316,6 +410,10 @@
           <tr><td>Totaal</td><td id="totaal-gewicht"></td><td id="totaal-dagen"></td><td>100</td></tr>
         </tfoot>
       </table>
+      <div class="weergave-keuze" role="group" aria-label="Weergave van de kalender">
+        <button type="button" id="knop-maand" data-weergave="maand">📅 Maand</button>
+        <button type="button" id="knop-lijst" data-weergave="lijst">☰ Lijst</button>
+      </div>
       <div id="kalender"></div>
     </section>
   </main>
@@ -906,10 +1004,183 @@
       document.getElementById("totaal-dagen").textContent = totaal;
     }
 
-    // Kalender: één rij per dag, gegroepeerd per week.
+    // Kalender: maandoverzicht of lijst, naargelang de gekozen weergave.
     function toonKalender(kleurVan) {
+      const weergave = instellingen.weergave || "maand";
+      for (const knop of document.querySelectorAll(".weergave-keuze button")) {
+        knop.setAttribute("aria-pressed", String(knop.dataset.weergave === weergave));
+      }
+      document.getElementById("kalender").innerHTML = "";
+      if (weergave === "maand") toonMaanden(kleurVan);
+      else toonLijst(kleurVan);
+    }
+
+    // Maak een element aanklikbaar (ook met Enter of spatie) om die dag aan te passen.
+    function maakKlikbaar(element, dag, naam) {
+      element.classList.add("klikbaar");
+      element.tabIndex = 0;
+      element.setAttribute("role", "button");
+      element.setAttribute("aria-label", mooieDatum(dag.datum) + ": " + naam + ". Tik om aan te passen.");
+      element.addEventListener("click", () => openVenster(dag.datum));
+      element.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openVenster(dag.datum); }
+      });
+    }
+
+    // ----- Maandweergave: zoals een papieren maandkalender -----
+    const WEEKDAGEN = ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"];
+
+    function toonMaanden(kleurVan) {
       const kalender = document.getElementById("kalender");
-      kalender.innerHTML = "";
+      const vandaag = vandaagISO();
+
+      // Alle dagen van de planning per datum (een datum kan twee examens hebben).
+      const perDatum = {};
+      for (const dag of planning.dagen) {
+        (perDatum[dag.datum] = perDatum[dag.datum] || []).push(dag);
+      }
+
+      // Van de maand van de eerste dag tot de maand van de laatste dag.
+      const eerste = planning.dagen[0].datum;
+      const laatste = planning.dagen[planning.dagen.length - 1].datum;
+      let [jaar, maand] = eerste.split("-").map(Number);
+      const [eindJaar, eindMaand] = laatste.split("-").map(Number);
+
+      while (jaar < eindJaar || (jaar === eindJaar && maand <= eindMaand)) {
+        kalender.appendChild(maakMaand(jaar, maand, perDatum, kleurVan, vandaag));
+        maand++;
+        if (maand > 12) { maand = 1; jaar++; }
+      }
+    }
+
+    function maakMaand(jaar, maand, perDatum, kleurVan, vandaag) {
+      const mm = String(maand).padStart(2, "0");
+      const eersteDag = jaar + "-" + mm + "-01";
+      const maandNaam = new Date(naarUTC(eersteDag)).toLocaleDateString("nl-BE", { month: "long", timeZone: "UTC" });
+      const dagenInMaand = new Date(Date.UTC(jaar, maand, 0)).getUTCDate(); // dag 0 van volgende maand = laatste dag
+
+      const blok = document.createElement("div");
+      blok.className = "maand";
+
+      // Kop: "MAAND: januari     JAAR: 2027"
+      const kop = document.createElement("div");
+      kop.className = "maand-kop";
+      for (const [label, waarde] of [["MAAND:", maandNaam], ["JAAR:", String(jaar)]]) {
+        const deel = document.createElement("span");
+        const b = document.createElement("b");
+        b.textContent = waarde;
+        deel.append(label + " ", b);
+        kop.appendChild(deel);
+      }
+
+      // Namen van de weekdagen (op een smal scherm afgekort: MA, DI, ...)
+      const namen = document.createElement("div");
+      namen.className = "weekdagen";
+      for (const naam of WEEKDAGEN) {
+        const cel = document.createElement("div");
+        const lang = document.createElement("span");
+        lang.className = "lang";
+        lang.textContent = naam.toUpperCase();
+        const kort = document.createElement("span");
+        kort.className = "kort";
+        kort.textContent = naam.slice(0, 2).toUpperCase();
+        cel.append(lang, kort);
+        namen.appendChild(cel);
+      }
+
+      const raster = document.createElement("div");
+      raster.className = "raster";
+      // Lege vakjes vóór de 1ste: hoeveel dagen ligt de 1ste na maandag?
+      const leeg = (new Date(naarUTC(eersteDag)).getUTCDay() + 6) % 7;
+      for (let i = 0; i < leeg; i++) {
+        const cel = document.createElement("div");
+        cel.className = "cel buiten";
+        raster.appendChild(cel);
+      }
+      for (let d = 1; d <= dagenInMaand; d++) {
+        const datum = jaar + "-" + mm + "-" + String(d).padStart(2, "0");
+        raster.appendChild(maakCel(datum, d, perDatum[datum] || [], kleurVan, vandaag));
+      }
+      // Lege vakjes na de laatste dag, zodat de laatste week vol is.
+      const na = (7 - (leeg + dagenInMaand) % 7) % 7;
+      for (let i = 0; i < na; i++) {
+        const cel = document.createElement("div");
+        cel.className = "cel buiten";
+        raster.appendChild(cel);
+      }
+
+      blok.append(kop, namen, raster);
+      return blok;
+    }
+
+    // Vaknaam in twee versies: volledig, en kort (eerste 4 letters) voor een smal scherm.
+    // De CSS toont er telkens maar één.
+    function naamLangEnKort(naam) {
+      const lang = document.createElement("span");
+      lang.className = "lang";
+      lang.textContent = naam;
+      const kort = document.createElement("span");
+      kort.className = "kort";
+      kort.textContent = naam.length > 4 ? naam.slice(0, 4) : naam;
+      return [lang, kort];
+    }
+
+    // Eén vakje van de maand: dagnummer in een bolletje, daaronder wat je doet.
+    function maakCel(datum, nummer, dagen, kleurVan, vandaag) {
+      const cel = document.createElement("div");
+      cel.className = "cel" +
+        (datum === vandaag ? " vandaag" : "") +
+        (datum < vandaag ? " voorbij" : "");
+
+      const nr = document.createElement("span");
+      nr.className = "cel-nr";
+      nr.textContent = nummer;
+      cel.appendChild(nr);
+
+      for (const dag of dagen) {
+        const naam = vakNaam(dag.vakId);
+        const kleur = kleurVan[dag.vakId] || "var(--rand)";
+        const chip = document.createElement("div");
+        chip.className = "chip " + dag.soort + (dag.aangepast ? " aangepast" : "");
+        chip.style.borderLeftColor = dag.soort === "vrij" ? "var(--rand)" : kleur;
+        if (dag.soort !== "examen" && dag.soort !== "vrij" && kleurVan[dag.vakId]) {
+          chip.style.background = kleur + "26";   // vakkleur, licht doorschijnend (26 = 15%)
+        }
+
+        if (dag.soort === "examen") {
+          chip.append("📝 ", ...naamLangEnKort(naam));
+          const vak = zoekVak(dag.vakId);
+          if (vak && vak.tijdstip) {
+            const tijd = document.createElement("div");
+            tijd.className = "chip-tijd";
+            tijd.textContent = vak.tijdstip;
+            chip.appendChild(tijd);
+          }
+          chip.title = "Examen " + naam + (vak ? " " + examenDetails(vak) : "");
+        } else if (dag.soort === "vrij") {
+          chip.textContent = "🌴 vrij";
+        } else if (dag.soort === "gemist") {
+          const doorgehaald = document.createElement("s");
+          doorgehaald.append(...naamLangEnKort(naam));
+          chip.append("❌ ", doorgehaald);
+          chip.title = naam + ": gemist" + (dag.ingehaaldOp ? ", ingehaald op " + mooieDatum(dag.ingehaaldOp, false) : ", nog in te halen");
+        } else {
+          const teken = dag.inhaalVoor ? "↩️ " : (dag.soort === "herhaling" ? "🔁 " : "");
+          chip.append(teken, ...naamLangEnKort(naam));
+          chip.title = naam + " · " + dag.soort + (dag.inhaalVoor ? " · inhaal voor " + mooieDatum(dag.inhaalVoor, false) : "");
+        }
+        cel.appendChild(chip);
+      }
+
+      // Een dag met een studie-, herhalings-, vrije of gemiste dag kun je aanpassen.
+      const aanpasbaar = dagen.find(d => d.soort !== "examen");
+      if (aanpasbaar) maakKlikbaar(cel, aanpasbaar, vakNaam(aanpasbaar.vakId));
+      return cel;
+    }
+
+    // ----- Lijstweergave: één rij per dag, gegroepeerd per week -----
+    function toonLijst(kleurVan) {
+      const kalender = document.getElementById("kalender");
       const vandaag = vandaagISO();
       let huidigeWeek = null;
       let weekLijst = null;
@@ -992,16 +1263,7 @@
       }
 
       // Examendagen volgen de datum van het vak; alle andere dagen kun je aanpassen.
-      if (dag.soort !== "examen") {
-        li.classList.add("klikbaar");
-        li.tabIndex = 0;
-        li.setAttribute("role", "button");
-        li.setAttribute("aria-label", mooieDatum(dag.datum) + ": " + naam + ". Tik om aan te passen.");
-        li.addEventListener("click", () => openVenster(dag.datum));
-        li.addEventListener("keydown", (e) => {
-          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openVenster(dag.datum); }
-        });
-      }
+      if (dag.soort !== "examen") maakKlikbaar(li, dag, naam);
       return li;
     }
 
@@ -1228,6 +1490,15 @@
       bewaar(SLEUTEL_PLANNING, null);
       veldStart.value = vandaagISO();
       toonAlles();
+    }
+
+    // Wisselen tussen maand- en lijstweergave (de keuze wordt onthouden).
+    for (const knop of document.querySelectorAll(".weergave-keuze button")) {
+      knop.addEventListener("click", () => {
+        instellingen.weergave = knop.dataset.weergave;
+        bewaar(SLEUTEL_INSTELLINGEN, instellingen);
+        toonPlanning();
+      });
     }
 
     document.getElementById("maak-planning-knop").addEventListener("click", maakPlanning);
