@@ -61,6 +61,16 @@
       margin: 0 auto;
       padding: 16px;
     }
+    /* Laptop of breder: twee kolommen. Links vakken en instellingen, rechts de planning. */
+    @media (min-width: 900px) {
+      main { max-width: 1440px; padding: 24px; }
+      .indeling {
+        display: grid;
+        grid-template-columns: 360px minmax(0, 1fr);
+        gap: 24px;
+        align-items: start;
+      }
+    }
     h1 { font-size: 1.6rem; margin: 8px 0 16px; }
     h2 { font-size: 1.15rem; margin: 0 0 12px; }
 
@@ -173,12 +183,9 @@
     .dag-vak { flex: 1; min-width: 0; overflow-wrap: anywhere; }
     .dag-detail { font-size: 0.9rem; color: var(--zacht); font-weight: 400; }
     .dag-soort { color: var(--zacht); font-size: 0.9rem; text-align: right; }
-    .dag.examen {
-      background: var(--examen);
-      border: 1px solid var(--examen-rand);
-      border-left-width: 4px;
-      font-weight: 700;
-    }
+    /* Examendag: zelfde kleur als het vak, vette rode letters */
+    .dag.examen { font-weight: 700; }
+    .dag.examen .dag-vak { color: var(--gevaar); }
     .dag.examen .dag-detail { color: var(--tekst); }
     /* Door jou aangepaste dagen: stippellijn rondom */
     .dag.aangepast {
@@ -205,8 +212,9 @@
     .maand { margin: 20px 0 8px; }
     .maand-kop {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
-      gap: 12px;
+      gap: 4px 12px;
       font-family: Georgia, "Times New Roman", serif;
       letter-spacing: 0.12em;
       font-size: 0.85rem;
@@ -233,6 +241,7 @@
       .weekdagen .lang, .chip .lang { display: none; }
       .weekdagen .kort, .chip .kort { display: inline; }
       .chip { font-size: 0.65rem; }
+      .chip .kort { white-space: nowrap; }   /* korte naam nooit afbreken */
     }
     /* Dunne lijnen tussen de vakjes: 1px tussenruimte op een gekleurde achtergrond */
     .raster {
@@ -248,7 +257,19 @@
       padding: 4px;
       min-width: 0;
     }
-    .cel.buiten { background: var(--achtergrond); }   /* vakje van een andere maand */
+    .cel.buiten { background: var(--achtergrond); }   /* dag buiten de planning */
+    /* Lijn waar een nieuwe maand begint (boven en/of links van het vakje) */
+    .cel.grens-boven { box-shadow: inset 0 2px 0 var(--zacht); }
+    .cel.grens-links { box-shadow: inset 2px 0 0 var(--zacht); }
+    .cel.grens-boven.grens-links { box-shadow: inset 0 2px 0 var(--zacht), inset 2px 0 0 var(--zacht); }
+    .cel-maand {
+      margin-left: 4px;
+      font-size: 0.65rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      vertical-align: middle;
+    }
     .cel.klikbaar { cursor: pointer; }
     .cel.klikbaar:hover { background: var(--achtergrond); }
     .cel.voorbij { opacity: 0.55; }
@@ -273,16 +294,32 @@
       line-height: 1.2;
       overflow-wrap: anywhere;
       hyphens: auto;
-      /* hoogstens 3 regels, daarna "..." */
+    }
+    /* De naam: hoogstens 3 regels, daarna "...". Het tijdstip eronder valt nooit weg. */
+    .chip-naam {
       display: -webkit-box;
       -webkit-line-clamp: 3;
       -webkit-box-orient: vertical;
       overflow: hidden;
     }
-    .chip.examen { background: var(--examen); border: 1px solid var(--examen-rand); border-left-width: 3px; font-weight: 700; }
+    .chip.examen { color: var(--gevaar); font-weight: 700; }   /* vakkleur als achtergrond, rode letters */
     .chip.vrij, .chip.gemist { color: var(--zacht); }
     .chip.aangepast { outline: 1px dashed var(--zacht); outline-offset: -1px; }
     .chip-tijd { font-weight: 400; font-size: 0.85em; white-space: nowrap; letter-spacing: -0.02em; }
+    .cel-maand .kort { display: none; }
+    @media (max-width: 520px) {
+      .cel-maand .lang { display: none; }
+      .cel-maand .kort { display: inline; }
+    }
+    /* Laptop: grotere vakjes en letters */
+    @media (min-width: 900px) {
+      .cel { min-height: 104px; padding: 6px; }
+      .cel-nr { width: 24px; height: 24px; font-size: 0.75rem; }
+      .chip { font-size: 0.8rem; padding: 3px 5px; margin-top: 4px; }
+      .weekdagen { font-size: 0.7rem; margin-bottom: 6px; }
+      .maand-kop { font-size: 1rem; }
+      .cel-maand { font-size: 0.72rem; }
+    }
 
     /* ---------- Venster om een dag aan te passen ---------- */
     dialog {
@@ -299,6 +336,10 @@
 <body>
   <main>
     <h1>📚 Examenplanner</h1>
+
+    <!-- Twee kolommen op een laptop; op een gsm komt alles onder elkaar -->
+    <div class="indeling">
+    <div class="zijkolom">
 
     <!-- ===== Vandaag ===== -->
     <section class="kaart" id="vandaag-kaart">
@@ -391,6 +432,9 @@
       </div>
     </section>
 
+    </div><!-- einde zijkolom -->
+    <div class="hoofdkolom">
+
     <!-- ===== De planning zelf ===== -->
     <section class="kaart" id="planning-kaart" hidden>
       <h2>Planning</h2>
@@ -400,7 +444,7 @@
       </div>
       <div id="nog-inhalen" class="melding" hidden><p></p></div>
       <p id="planning-uitleg" class="uitleg"></p>
-      <p class="uitleg">Tik op een dag om hem aan te passen.</p>
+      <p class="uitleg">Tik of klik op een dag om hem aan te passen.</p>
       <table>
         <thead>
           <tr><th>Vak</th><th>Gewicht</th><th>Dagen</th><th>%</th></tr>
@@ -416,6 +460,13 @@
       </div>
       <div id="kalender"></div>
     </section>
+    <section class="kaart" id="geen-planning">
+      <h2>Planning</h2>
+      <p class="uitleg">Hier verschijnt de kalender zodra je vakken toegevoegd hebt en op "Maak planning" gedrukt hebt.</p>
+    </section>
+
+    </div><!-- einde hoofdkolom -->
+    </div><!-- einde indeling -->
   </main>
 
   <!-- ===== Venster om één dag aan te passen ===== -->
@@ -945,11 +996,10 @@
 
     function toonPlanning() {
       const kaart = document.getElementById("planning-kaart");
-      if (!planning || planning.dagen.length === 0) {
-        kaart.hidden = true;
-        return;
-      }
-      kaart.hidden = false;
+      const geenPlanning = !planning || planning.dagen.length === 0;
+      kaart.hidden = geenPlanning;
+      document.getElementById("geen-planning").hidden = !geenPlanning;
+      if (geenPlanning) return;
 
       document.getElementById("verouderd").hidden = planning.vingerafdruk === maakVingerafdruk();
 
@@ -1040,32 +1090,39 @@
         (perDatum[dag.datum] = perDatum[dag.datum] || []).push(dag);
       }
 
-      // Van de maand van de eerste dag tot de maand van de laatste dag.
+      // Eén doorlopend raster, week na week: van de maandag van de eerste week
+      // tot de zondag van de laatste week. Een nieuwe maand gaat gewoon verder
+      // op dezelfde rij, zonder lege vakjes ertussen.
       const eerste = planning.dagen[0].datum;
       const laatste = planning.dagen[planning.dagen.length - 1].datum;
-      let [jaar, maand] = eerste.split("-").map(Number);
-      const [eindJaar, eindMaand] = laatste.split("-").map(Number);
+      const start = maandagVan(eerste);
+      const eind = naarISO(naarUTC(maandagVan(laatste)) + 6 * MS_PER_DAG);
 
-      while (jaar < eindJaar || (jaar === eindJaar && maand <= eindMaand)) {
-        kalender.appendChild(maakMaand(jaar, maand, perDatum, kleurVan, vandaag));
-        maand++;
-        if (maand > 12) { maand = 1; jaar++; }
+      // Welke maanden en jaren komen voor? (voor de kop)
+      const maanden = [];
+      const jaren = [];
+      for (let d = eerste; d <= laatste; d = volgendeDag(d)) {
+        const naam = maandNaam(d);
+        if (!maanden.includes(naam)) maanden.push(naam);
+        if (!jaren.includes(d.slice(0, 4))) jaren.push(d.slice(0, 4));
       }
+
+      kalender.appendChild(maakMaandRaster(start, eind, eerste, laatste, maanden, jaren, perDatum, kleurVan, vandaag));
     }
 
-    function maakMaand(jaar, maand, perDatum, kleurVan, vandaag) {
-      const mm = String(maand).padStart(2, "0");
-      const eersteDag = jaar + "-" + mm + "-01";
-      const maandNaam = new Date(naarUTC(eersteDag)).toLocaleDateString("nl-BE", { month: "long", timeZone: "UTC" });
-      const dagenInMaand = new Date(Date.UTC(jaar, maand, 0)).getUTCDate(); // dag 0 van volgende maand = laatste dag
+    // "2027-01-05" → "januari"
+    function maandNaam(iso) {
+      return new Date(naarUTC(iso)).toLocaleDateString("nl-BE", { month: "long", timeZone: "UTC" });
+    }
 
+    function maakMaandRaster(start, eind, eerste, laatste, maanden, jaren, perDatum, kleurVan, vandaag) {
       const blok = document.createElement("div");
       blok.className = "maand";
 
-      // Kop: "MAAND: januari     JAAR: 2027"
+      // Kop: "MAAND: december – januari     JAAR: 2026 – 2027"
       const kop = document.createElement("div");
       kop.className = "maand-kop";
-      for (const [label, waarde] of [["MAAND:", maandNaam], ["JAAR:", String(jaar)]]) {
+      for (const [label, waarde] of [["MAAND:", maanden.join(" – ")], ["JAAR:", jaren.join(" – ")]]) {
         const deel = document.createElement("span");
         const b = document.createElement("b");
         b.textContent = waarde;
@@ -1090,23 +1147,23 @@
 
       const raster = document.createElement("div");
       raster.className = "raster";
-      // Lege vakjes vóór de 1ste: hoeveel dagen ligt de 1ste na maandag?
-      const leeg = (new Date(naarUTC(eersteDag)).getUTCDay() + 6) % 7;
-      for (let i = 0; i < leeg; i++) {
-        const cel = document.createElement("div");
-        cel.className = "cel buiten";
+      let positie = 0; // 0 = maandag, 6 = zondag
+      for (let datum = start; datum <= eind; datum = volgendeDag(datum)) {
+        const cel = maakCel(datum, perDatum[datum] || [], kleurVan, vandaag);
+        if (datum < eerste || datum > laatste) cel.classList.add("buiten");
+
+        // Lijn waar een nieuwe maand begint: boven (vergeleken met een week eerder)
+        // en links (vergeleken met de dag ervoor, behalve op maandag).
+        const maand = datum.slice(0, 7);
+        const weekEerder = naarISO(naarUTC(datum) - 7 * MS_PER_DAG);
+        const dagEerder = naarISO(naarUTC(datum) - MS_PER_DAG);
+        if (datum >= naarISO(naarUTC(start) + 7 * MS_PER_DAG) && weekEerder.slice(0, 7) !== maand) {
+          cel.classList.add("grens-boven");
+        }
+        if (positie % 7 !== 0 && dagEerder.slice(0, 7) !== maand) cel.classList.add("grens-links");
+
         raster.appendChild(cel);
-      }
-      for (let d = 1; d <= dagenInMaand; d++) {
-        const datum = jaar + "-" + mm + "-" + String(d).padStart(2, "0");
-        raster.appendChild(maakCel(datum, d, perDatum[datum] || [], kleurVan, vandaag));
-      }
-      // Lege vakjes na de laatste dag, zodat de laatste week vol is.
-      const na = (7 - (leeg + dagenInMaand) % 7) % 7;
-      for (let i = 0; i < na; i++) {
-        const cel = document.createElement("div");
-        cel.className = "cel buiten";
-        raster.appendChild(cel);
+        positie++;
       }
 
       blok.append(kop, namen, raster);
@@ -1126,16 +1183,32 @@
     }
 
     // Eén vakje van de maand: dagnummer in een bolletje, daaronder wat je doet.
-    function maakCel(datum, nummer, dagen, kleurVan, vandaag) {
+    function maakCel(datum, dagen, kleurVan, vandaag) {
       const cel = document.createElement("div");
       cel.className = "cel" +
         (datum === vandaag ? " vandaag" : "") +
         (datum < vandaag ? " voorbij" : "");
 
+      const nummer = Number(datum.slice(8, 10));
       const nr = document.createElement("span");
       nr.className = "cel-nr";
       nr.textContent = nummer;
       cel.appendChild(nr);
+
+      // Op de 1ste van een maand: de naam van de maand naast het nummer.
+      if (nummer === 1) {
+        const label = document.createElement("span");
+        label.className = "cel-maand";
+        const naam = maandNaam(datum);
+        const lang = document.createElement("span");
+        lang.className = "lang";
+        lang.textContent = naam;
+        const kort = document.createElement("span");
+        kort.className = "kort";
+        kort.textContent = naam.slice(0, 3);
+        label.append(lang, kort);
+        cel.appendChild(label);
+      }
 
       for (const dag of dagen) {
         const naam = vakNaam(dag.vakId);
@@ -1143,12 +1216,17 @@
         const chip = document.createElement("div");
         chip.className = "chip " + dag.soort + (dag.aangepast ? " aangepast" : "");
         chip.style.borderLeftColor = dag.soort === "vrij" ? "var(--rand)" : kleur;
-        if (dag.soort !== "examen" && dag.soort !== "vrij" && kleurVan[dag.vakId]) {
-          chip.style.background = kleur + "26";   // vakkleur, licht doorschijnend (26 = 15%)
+        // Vakkleur, licht doorschijnend (26 = 15%). Ook op de examendag zelf.
+        if (dag.soort !== "vrij" && kleurVan[dag.vakId]) {
+          chip.style.background = kleur + "26";
         }
+        // De tekst (naam) staat in een apart vakje dat na 3 regels afgekapt wordt.
+        const tekst = document.createElement("div");
+        tekst.className = "chip-naam";
+        chip.appendChild(tekst);
 
         if (dag.soort === "examen") {
-          chip.append("📝 ", ...naamLangEnKort(naam));
+          tekst.append("📝 ", ...naamLangEnKort(naam));
           const vak = zoekVak(dag.vakId);
           if (vak && vak.tijdstip) {
             const tijd = document.createElement("div");
@@ -1158,15 +1236,15 @@
           }
           chip.title = "Examen " + naam + (vak ? " " + examenDetails(vak) : "");
         } else if (dag.soort === "vrij") {
-          chip.textContent = "🌴 vrij";
+          tekst.textContent = "🌴 vrij";
         } else if (dag.soort === "gemist") {
           const doorgehaald = document.createElement("s");
           doorgehaald.append(...naamLangEnKort(naam));
-          chip.append("❌ ", doorgehaald);
+          tekst.append("❌ ", doorgehaald);
           chip.title = naam + ": gemist" + (dag.ingehaaldOp ? ", ingehaald op " + mooieDatum(dag.ingehaaldOp, false) : ", nog in te halen");
         } else {
           const teken = dag.inhaalVoor ? "↩️ " : (dag.soort === "herhaling" ? "🔁 " : "");
-          chip.append(teken, ...naamLangEnKort(naam));
+          tekst.append(teken, ...naamLangEnKort(naam));
           chip.title = naam + " · " + dag.soort + (dag.inhaalVoor ? " · inhaal voor " + mooieDatum(dag.inhaalVoor, false) : "");
         }
         cel.appendChild(chip);
