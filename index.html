@@ -398,29 +398,39 @@
       cursor: pointer;
       flex: none;
     }
-    .vink { display: flex; align-items: center; gap: 8px; font-weight: 400; margin-top: 8px; cursor: pointer; }
-    .vink input { width: 20px; height: 20px; }
-    .vink input:disabled, .vink input:disabled + span { cursor: default; opacity: 0.5; }
 
-    /* Notitie met vinkje (in de maand, de lijst en bij Vandaag) */
+    /* Notities met vinkje (in de maand, de lijst en bij Vandaag): één regel per notitie */
+    .notities { display: grid; gap: 2px; }
     .notitie { display: flex; align-items: flex-start; gap: 4px; font-style: italic; color: var(--zacht); }
     .notitie-tekst { overflow-wrap: anywhere; min-width: 0; }
     .notitie.afgevinkt .notitie-tekst { text-decoration: line-through; opacity: 0.7; }
-    .cel-notitie { margin-top: 4px; font-size: 0.68rem; line-height: 1.25; }
-    .cel-notitie input { width: 13px; height: 13px; margin-top: 1px; }
-    /* tekst in de maand: hoogstens 3 regels */
-    .cel-notitie .notitie-tekst {
+    .cel-notities { margin-top: 4px; font-size: 0.68rem; line-height: 1.25; }
+    .cel-notities input { width: 13px; height: 13px; margin-top: 1px; }
+    /* tekst in de maand: hoogstens 2 regels per notitie */
+    .cel-notities .notitie-tekst {
       display: -webkit-box;
-      -webkit-line-clamp: 3;
+      -webkit-line-clamp: 2;
       -webkit-box-orient: vertical;
       overflow: hidden;
     }
-    @media (min-width: 900px) { .cel-notitie { font-size: 0.78rem; } }
-    .dag-detail.notitie input { width: 15px; height: 15px; margin-top: 2px; }
-    .vandaag-notitie { margin: -4px 0 12px; gap: 8px; }
-    .vandaag-notitie input { width: 20px; height: 20px; }
-    .vandaag-notitie .notitie-tekst { white-space: pre-wrap; }
+    @media (min-width: 900px) { .cel-notities { font-size: 0.78rem; } }
+    .dag-detail.notities { margin-top: 2px; }
+    .dag-detail.notities input { width: 15px; height: 15px; margin-top: 2px; }
+    .vandaag-notities { margin: -4px 0 12px; gap: 6px; }
+    .vandaag-notities .notitie { gap: 8px; }
+    .vandaag-notities input { width: 20px; height: 20px; }
     .notitie-teller { color: var(--zacht); margin-left: auto; }
+
+    /* Notities in het venster: vinkje, tekstveld, verwijderknop */
+    .venster-notities { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
+    .venster-notitie { display: flex; align-items: center; gap: 8px; }
+    .venster-notitie input[type="checkbox"] { width: 20px; height: 20px; }
+    .venster-notitie input[type="text"] { flex: 1; min-width: 0; min-height: 40px; }
+    .venster-notitie.afgevinkt input[type="text"] { text-decoration: line-through; color: var(--zacht); }
+    .venster-notitie button { min-height: 40px; padding: 4px 12px; }
+    .nieuwe-notitie { display: flex; gap: 8px; }
+    .nieuwe-notitie input { flex: 1; min-width: 0; }
+    .nieuwe-notitie button { white-space: nowrap; }
 
     /* ---------- Venster om een dag aan te passen ---------- */
     dialog {
@@ -637,12 +647,15 @@
       </div>
     </div>
 
-    <!-- Notitie bij deze dag: wordt bewaard terwijl je typt -->
+    <!-- Notities bij deze dag: een lijstje, elk met een vinkje. Alles wordt meteen bewaard. -->
     <div id="venster-notitie-blok" class="notitie-blok">
-      <label for="venster-notitie">🗒️ Notitie</label>
-      <textarea id="venster-notitie" rows="3" maxlength="500" placeholder="bv. hoofdstuk 3 en 4, oefenexamen maken"></textarea>
-      <label class="vink"><input type="checkbox" id="venster-afgevinkt"> <span>✅ Afgevinkt</span></label>
-      <p class="uitleg klein">Wordt automatisch bewaard.</p>
+      <label for="nieuwe-notitie">🗒️ Notities</label>
+      <ul id="venster-notities" class="venster-notities"></ul>
+      <div class="nieuwe-notitie">
+        <input id="nieuwe-notitie" type="text" maxlength="200" placeholder="Nieuwe notitie, bv. H3 samenvatten" autocomplete="off">
+        <button type="button" id="notitie-toevoegen" class="knop-zacht">＋ Toevoegen</button>
+      </div>
+      <p class="uitleg klein">Enter voegt de notitie toe. Alles wordt automatisch bewaard.</p>
     </div>
 
     <div id="venster-inhalen" hidden>
@@ -682,25 +695,55 @@
     const SLEUTEL_VAKKEN = "examenplanner.vakken";
     const SLEUTEL_INSTELLINGEN = "examenplanner.instellingen";
     const SLEUTEL_PLANNING = "examenplanner.planning";
-    // Notities staan apart, per datum: { "2026-12-24": "tekst", ... }.
+    // Notities staan apart, per datum, als lijstje:
+    // { "2026-12-24": [ { id: "a1", tekst: "H3 samenvatten", klaar: false }, ... ], ... }
     // Zo blijven ze bestaan als je de planning opnieuw maakt of wist.
     const SLEUTEL_NOTITIES = "examenplanner.notities";
-    // Afgevinkte notities, per datum: { "2026-12-24": true, ... }.
-    // Apart bewaard, zodat oude notities en oude exportbestanden gewoon blijven werken.
-    const SLEUTEL_AFGEVINKT = "examenplanner.afgevinkt";
+    // Oude versie: één notitie per dag (tekst) en de vinkjes apart. Wordt bij het laden omgezet.
+    const SLEUTEL_AFGEVINKT_OUD = "examenplanner.afgevinkt";
 
     let vakken = laad(SLEUTEL_VAKKEN, []);
     let instellingen = laad(SLEUTEL_INSTELLINGEN, { herhalingsdagen: 3 });
     let planning = laad(SLEUTEL_PLANNING, null);
-    let notities = laad(SLEUTEL_NOTITIES, {});
-    let afgevinkt = laad(SLEUTEL_AFGEVINKT, {});
-
-    function zetAfgevinkt(datum, aan) {
-      if (aan) afgevinkt[datum] = true;
-      else delete afgevinkt[datum];
-      bewaar(SLEUTEL_AFGEVINKT, afgevinkt);
-    }
+    let notities = naarNotitieLijsten(laad(SLEUTEL_NOTITIES, {}), laad(SLEUTEL_AFGEVINKT_OUD, {}));
     let bewerkId = null; // id van het vak dat we aan het aanpassen zijn (null = nieuw vak)
+
+    // Zet notities in het oude formaat ("tekst" per dag + apart vinkje) om naar lijstjes.
+    // Notities die al een lijstje zijn, blijven zoals ze zijn.
+    function naarNotitieLijsten(ruw, oudeVinkjes) {
+      const uit = {};
+      for (const [datum, waarde] of Object.entries(ruw || {})) {
+        const lijst = typeof waarde === "string"
+          ? [{ id: nieuwId(), tekst: waarde, klaar: Boolean(oudeVinkjes && oudeVinkjes[datum]) }]
+          : (Array.isArray(waarde) ? waarde : [])
+              .filter(n => n && typeof n.tekst === "string")
+              .map(n => ({ id: typeof n.id === "string" && n.id ? n.id : nieuwId(), tekst: n.tekst, klaar: n.klaar === true }));
+        const gevuld = lijst.filter(n => n.tekst.trim());
+        if (gevuld.length) uit[datum] = gevuld;
+      }
+      return uit;
+    }
+
+    // Bewaar de notities; lege notities en lege dagen worden eerst opgeruimd.
+    function bewaarNotities(ookLegeTeksten = false) {
+      for (const datum of Object.keys(notities)) {
+        if (ookLegeTeksten) notities[datum] = notities[datum].filter(n => n.tekst.trim());
+        if (!notities[datum].length) delete notities[datum];
+      }
+      bewaar(SLEUTEL_NOTITIES, notities);
+    }
+
+    function notitiesVan(datum) {
+      return notities[datum] || [];
+    }
+
+    // Stonden er nog notities in het oude formaat? Dan meteen in het nieuwe formaat bewaren
+    // en de oude vinkjes opruimen. Dit gebeurt maar één keer.
+    if (laad(SLEUTEL_AFGEVINKT_OUD, null) !== null ||
+        Object.values(laad(SLEUTEL_NOTITIES, {})).some(w => typeof w === "string")) {
+      bewaarNotities();
+      bewaar(SLEUTEL_AFGEVINKT_OUD, null);
+    }
 
     // Haal iets op uit localStorage (het geheugen van de browser).
     // Lukt dat niet, dan gebruiken we de standaardwaarde.
@@ -723,8 +766,11 @@
       }
     }
 
+    // Een unieke code. Zonder crypto.randomUUID (bv. in een lokaal bestand in sommige
+    // browsers) gebruiken we tijd + toeval, zodat twee codes nooit gelijk zijn.
     function nieuwId() {
-      return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now());
+      if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+      return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
     }
 
     // ---------------------------------------------------------------
@@ -1039,7 +1085,7 @@
       // Notitie van vandaag
       const notitieVak = document.getElementById("vandaag-notitie");
       notitieVak.innerHTML = "";
-      const notitie = notitieElement(vandaag, "vandaag-notitie");
+      const notitie = notitieElement(vandaag, "vandaag-notities");
       if (notitie) notitieVak.appendChild(notitie);
 
       // Volgend examen (na vandaag)
@@ -1201,12 +1247,12 @@
         legende.appendChild(item);
       }
       // Teller: hoeveel notities er zijn en hoeveel al afgevinkt
-      const datums = Object.keys(notities);
-      if (datums.length) {
+      const alle = Object.values(notities).flat();
+      if (alle.length) {
         const teller = document.createElement("span");
         teller.className = "notitie-teller";
-        teller.textContent = "🗒️ " + datums.length + (datums.length === 1 ? " notitie" : " notities") +
-          " · ✅ " + datums.filter(d => afgevinkt[d]).length + " afgevinkt";
+        teller.textContent = "🗒️ " + alle.length + (alle.length === 1 ? " notitie" : " notities") +
+          " · ✅ " + alle.filter(n => n.klaar).length + " afgevinkt";
         legende.appendChild(teller);
       }
     }
@@ -1267,34 +1313,42 @@
       });
     }
 
-    // Notitie-regel met een vinkje (of niets als die dag geen notitie heeft).
+    // Alle notities van één dag, elk op een eigen regel met een vinkje
+    // (of niets als die dag geen notities heeft).
     // Het vinkje werkt meteen, zonder het venster te openen.
-    // Tik je op de tekst, dan opent het venster om de notitie te bewerken.
+    // Tik je op de tekst, dan opent het venster om de notities te bewerken.
     function notitieElement(datum, klasse) {
-      if (!notities[datum]) return null;
-      const klaar = Boolean(afgevinkt[datum]);
-      const el = document.createElement("div");
-      el.className = "notitie " + klasse + (klaar ? " afgevinkt" : "");
-      el.title = notities[datum];
+      const lijst = notitiesVan(datum);
+      if (!lijst.length) return null;
+      const blok = document.createElement("div");
+      blok.className = "notities " + klasse;
 
-      const vakje = document.createElement("input");
-      vakje.type = "checkbox";
-      vakje.checked = klaar;
-      vakje.setAttribute("aria-label", "Notitie van " + mooieDatum(datum, false) + " afvinken");
-      // Niet doorgeven aan het vakje van de dag, anders opent ook het venster.
-      vakje.addEventListener("click", (e) => e.stopPropagation());
-      vakje.addEventListener("keydown", (e) => e.stopPropagation());
-      vakje.addEventListener("change", () => {
-        zetAfgevinkt(datum, vakje.checked);
-        toonAlles();
-      });
+      for (const notitie of lijst) {
+        const rij = document.createElement("div");
+        rij.className = "notitie" + (notitie.klaar ? " afgevinkt" : "");
+        rij.title = notitie.tekst;
 
-      const tekst = document.createElement("span");
-      tekst.className = "notitie-tekst";
-      tekst.textContent = notities[datum];
+        const vakje = document.createElement("input");
+        vakje.type = "checkbox";
+        vakje.checked = notitie.klaar;
+        vakje.setAttribute("aria-label", "Afvinken: " + notitie.tekst);
+        // Niet doorgeven aan het vakje van de dag, anders opent ook het venster.
+        vakje.addEventListener("click", (e) => e.stopPropagation());
+        vakje.addEventListener("keydown", (e) => e.stopPropagation());
+        vakje.addEventListener("change", () => {
+          notitie.klaar = vakje.checked;
+          bewaarNotities();
+          toonAlles();
+        });
 
-      el.append(vakje, tekst);
-      return el;
+        const tekst = document.createElement("span");
+        tekst.className = "notitie-tekst";
+        tekst.textContent = notitie.tekst;
+
+        rij.append(vakje, tekst);
+        blok.appendChild(rij);
+      }
+      return blok;
     }
 
     // ----- Maandweergave: zoals een papieren maandkalender -----
@@ -1471,7 +1525,7 @@
       }
 
       // Een dag met een studie-, herhalings-, vrije of gemiste dag kun je aanpassen.
-      const notitie = notitieElement(datum, "cel-notitie");
+      const notitie = notitieElement(datum, "cel-notities");
       if (notitie) cel.appendChild(notitie);
 
       // Elke dag kun je openen: om aan te passen of om een notitie te schrijven.
@@ -1597,9 +1651,8 @@
       const dag = vindDag(datum);   // studie-, herhalings-, vrije of gemiste dag (of niets)
 
       document.getElementById("venster-titel").textContent = mooieDatum(datum);
-      document.getElementById("venster-notitie").value = notities[datum] || "";
-      vensterVinkje.checked = Boolean(afgevinkt[datum]);
-      vensterVinkje.disabled = !notities[datum];   // afvinken kan pas als er een notitie is
+      toonVensterNotities();
+      nieuweNotitie.value = "";
       document.getElementById("venster-notitie-blok").hidden = false;
       document.getElementById("venster-inhalen").hidden = true;
 
@@ -1699,24 +1752,87 @@
     });
     document.getElementById("venster-sluit").addEventListener("click", () => venster.close());
 
-    // Notitie: bewaren terwijl je typt. Een lege notitie wordt verwijderd (ook het vinkje).
-    const vensterVinkje = document.getElementById("venster-afgevinkt");
-    document.getElementById("venster-notitie").addEventListener("input", (e) => {
-      const tekst = e.target.value.trim();
-      if (tekst) {
-        notities[vensterDatum] = e.target.value;
-      } else {
-        delete notities[vensterDatum];
-        zetAfgevinkt(vensterDatum, false);
-        vensterVinkje.checked = false;
+    // ----- Notities in het venster -----
+    const vensterNotities = document.getElementById("venster-notities");
+    const nieuweNotitie = document.getElementById("nieuwe-notitie");
+
+    // Teken het lijstje notities van de open dag: vinkje, tekstveld en verwijderknop.
+    function toonVensterNotities() {
+      vensterNotities.innerHTML = "";
+      for (const notitie of notitiesVan(vensterDatum)) {
+        const li = document.createElement("li");
+        li.className = "venster-notitie" + (notitie.klaar ? " afgevinkt" : "");
+
+        const vakje = document.createElement("input");
+        vakje.type = "checkbox";
+        vakje.checked = notitie.klaar;
+        vakje.setAttribute("aria-label", "Afvinken");
+        vakje.addEventListener("change", () => {
+          notitie.klaar = vakje.checked;
+          li.classList.toggle("afgevinkt", notitie.klaar);
+          bewaarNotities();
+        });
+
+        // De tekst kun je hier ook aanpassen; elke letter wordt meteen bewaard.
+        const veld = document.createElement("input");
+        veld.type = "text";
+        veld.maxLength = 200;
+        veld.value = notitie.tekst;
+        veld.setAttribute("aria-label", "Tekst van de notitie");
+        veld.addEventListener("input", () => {
+          notitie.tekst = veld.value;
+          bewaarNotities();
+        });
+        // Enter in een bestaande notitie: verder naar het veld voor een nieuwe notitie.
+        veld.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") { e.preventDefault(); nieuweNotitie.focus(); }
+        });
+
+        const weg = document.createElement("button");
+        weg.type = "button";
+        weg.className = "knop-gevaar";
+        weg.textContent = "✕";
+        weg.title = "Notitie verwijderen";
+        weg.setAttribute("aria-label", "Notitie verwijderen");
+        weg.addEventListener("click", () => {
+          notities[vensterDatum] = notitiesVan(vensterDatum).filter(n => n !== notitie);
+          bewaarNotities();
+          toonVensterNotities();
+          nieuweNotitie.focus();
+        });
+
+        li.append(vakje, veld, weg);
+        vensterNotities.appendChild(li);
       }
-      vensterVinkje.disabled = !tekst;
-      bewaar(SLEUTEL_NOTITIES, notities);
+    }
+
+    function voegNotitieToe() {
+      const tekst = nieuweNotitie.value.trim();
+      if (!tekst) { nieuweNotitie.focus(); return; }
+      notities[vensterDatum] = [...notitiesVan(vensterDatum), { id: nieuwId(), tekst, klaar: false }];
+      bewaarNotities();
+      nieuweNotitie.value = "";
+      toonVensterNotities();
+      nieuweNotitie.focus();    // meteen klaar voor de volgende notitie
+    }
+
+    document.getElementById("notitie-toevoegen").addEventListener("click", voegNotitieToe);
+    nieuweNotitie.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); voegNotitieToe(); }
     });
-    vensterVinkje.addEventListener("change", () => zetAfgevinkt(vensterDatum, vensterVinkje.checked));
-    // Na het sluiten (knop, Esc of na een aanpassing) alles opnieuw tekenen,
-    // zodat de notitie meteen in de kalender en bij "Vandaag" staat.
-    venster.addEventListener("close", toonAlles);
+
+    // Na het sluiten (knop, Esc of na een aanpassing):
+    // - wat nog in het veld "Nieuwe notitie" staat, wordt ook bewaard;
+    // - notities die je leeggemaakt hebt, worden verwijderd;
+    // - alles wordt opnieuw getekend, zodat de notities meteen in de kalender staan.
+    venster.addEventListener("close", () => {
+      if (nieuweNotitie.value.trim() && vensterDatum) {
+        notities[vensterDatum] = [...notitiesVan(vensterDatum), { id: nieuwId(), tekst: nieuweNotitie.value.trim(), klaar: false }];
+        nieuweNotitie.value = "";
+      }
+      bewaarNotities(true);
+      toonAlles();
+    });
 
     // ---------------------------------------------------------------
     // 9. Formulier: vakken toevoegen en aanpassen
@@ -1852,9 +1968,9 @@
     function exporteer() {
       const gegevens = {
         app: "examenplanner",        // zo herkennen we het bestand bij het importeren
-        versie: 1,
+        versie: 2,                   // 2 = notities als lijstje per dag
         geexporteerdOp: new Date().toISOString(),
-        vakken, instellingen, planning, notities, afgevinkt
+        vakken, instellingen, planning, notities
       };
       // Een "Blob" is een bestand in het geheugen; een tijdelijke link downloadt het.
       const blob = new Blob([JSON.stringify(gegevens, null, 2)], { type: "application/json" });
@@ -1887,13 +2003,16 @@
           return "De planning in het bestand is beschadigd.";
         }
       }
+      // Notities: per dag een tekst (versie 1) of een lijstje (versie 2).
+      const geldigeNotitie = n => n && typeof n.tekst === "string" && (n.klaar === undefined || typeof n.klaar === "boolean");
       if (g.notities != null) {
         if (typeof g.notities !== "object" || Array.isArray(g.notities) ||
-            Object.entries(g.notities).some(([datum, tekst]) => !iso.test(datum) || typeof tekst !== "string")) {
+            Object.entries(g.notities).some(([datum, waarde]) => !iso.test(datum) ||
+              !(typeof waarde === "string" || (Array.isArray(waarde) && waarde.every(geldigeNotitie))))) {
           return "De notities in het bestand zijn beschadigd.";
         }
       }
-      // "afgevinkt" ontbreekt in oudere exportbestanden: dat is in orde.
+      // "afgevinkt" bestaat alleen in exportbestanden van versie 1, en mag ontbreken.
       if (g.afgevinkt != null) {
         if (typeof g.afgevinkt !== "object" || Array.isArray(g.afgevinkt) ||
             Object.entries(g.afgevinkt).some(([datum, aan]) => !iso.test(datum) || aan !== true)) {
@@ -1915,24 +2034,25 @@
       const fout = controleerImport(g);
       if (fout) { alert(fout + "\nEr is niets gewijzigd."); return; }
 
-      const aantalNotities = Object.keys(g.notities || {}).length;
+      // Oud formaat (versie 1) meteen omzetten naar lijstjes.
+      const nieuweNotities = naarNotitieLijsten(g.notities || {}, g.afgevinkt || {});
+      const alleNotities = Object.values(nieuweNotities).flat();
       if (!confirm("Dit vervangt al je huidige gegevens in deze browser door die uit het bestand:\n" +
                    "• " + g.vakken.length + " vakken\n" +
                    "• planning: " + (g.planning ? "ja" : "nee") + "\n" +
-                   "• " + aantalNotities + " notities (" + Object.keys(g.afgevinkt || {}).length + " afgevinkt)\n\n" +
+                   "• " + alleNotities.length + " notities (" + alleNotities.filter(n => n.klaar).length + " afgevinkt)\n\n" +
                    "Tip: exporteer eerst je huidige gegevens als je die wil bewaren.\nDoorgaan?")) return;
 
       vakken = g.vakken;
       instellingen = { herhalingsdagen: 3, ...(g.instellingen || {}) };
       if (![0, 1, 2, 3, 4, 5].includes(instellingen.herhalingsdagen)) instellingen.herhalingsdagen = 3;
       planning = g.planning || null;
-      notities = g.notities || {};
-      afgevinkt = g.afgevinkt || {};   // oud exportbestand: niets afgevinkt
+      notities = nieuweNotities;
       bewaar(SLEUTEL_VAKKEN, vakken);
       bewaar(SLEUTEL_INSTELLINGEN, instellingen);
       bewaar(SLEUTEL_PLANNING, planning);
-      bewaar(SLEUTEL_NOTITIES, notities);
-      bewaar(SLEUTEL_AFGEVINKT, afgevinkt);
+      bewaarNotities();
+      bewaar(SLEUTEL_AFGEVINKT_OUD, null);
 
       stopAanpassen();
       veldHerhaling.value = String(instellingen.herhalingsdagen);
