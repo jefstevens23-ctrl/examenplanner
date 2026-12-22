@@ -15,6 +15,7 @@ De planning verschijnt als kalender per dag en kan achteraf handmatig aangepast 
 - **Handmatig aanpassen:** een dag een ander vak geven, als vrije dag markeren, of als gemist markeren en inhalen.
 - **Notities:** per dag een korte notitie, zichtbaar in de kalender.
 - **Lokale opslag:** alle gegevens blijven in de browser.
+- **Exporteren en importeren:** alle gegevens als JSON-bestand, voor een reservekopie of om ze over te zetten.
 
 ## Gebruik
 
@@ -60,6 +61,18 @@ Na een wijziging aan vakken of instellingen meldt de app dat de planning veroude
 
 **Planning volledig wissen** verwijdert de planning met alle aanpassingen.
 
+### Gegevens overzetten
+
+Onder **Gegevens** op het blad Overzicht:
+
+| Knop | Resultaat |
+|---|---|
+| **⬇️ Exporteren naar bestand** | Downloadt `examenplanner-JJJJ-MM-DD.json` met vakken, planning, aanpassingen, notities en instellingen |
+| **⬆️ Importeren uit bestand** | Leest zo'n bestand in en vervangt na bevestiging alle gegevens in de huidige browser |
+
+- Zo kunnen gegevens van een gedownloade kopie naar de online versie, of van de ene browser of het ene toestel naar het andere.
+- Een bestand dat geen geldig exportbestand is, wordt geweigerd. Er verandert dan niets.
+
 ## Berekening
 
 1. **Gewicht per vak:**
@@ -96,7 +109,8 @@ Startdatum ma 4 jan, *h* = 3:
 - Alle gegevens worden opgeslagen in de `localStorage` van de browser.
 - Er is geen server, geen account en geen tracking. Er wordt niets verzonden.
 - Gegevens zijn gebonden aan één browser op één toestel. Ze worden niet gesynchroniseerd tussen toestellen.
-- Browsergegevens wissen of een privévenster sluiten verwijdert ze.
+- Browsergegevens wissen of een privévenster sluiten verwijdert ze. Een export dient als reservekopie.
+- Een exportbestand wordt alleen lokaal aangemaakt en ingelezen; het wordt nergens naartoe gestuurd.
 
 ## Techniek
 
