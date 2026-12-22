@@ -321,6 +321,89 @@
       .cel-maand { font-size: 0.72rem; }
     }
 
+    /* ---------- Kop en knoppen om van blad te wisselen ---------- */
+    .paginakop {
+      position: sticky;           /* blijft bovenaan staan als je scrolt */
+      top: 0;
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 16px;
+      background: var(--achtergrond);
+      padding: 8px 0;
+      margin-bottom: 8px;
+    }
+    .paginakop h1 { margin: 0; }
+    /* Bij automatisch scrollen naar een kaart: niet onder de vaste kop schuiven */
+    .kaart { scroll-margin-top: 80px; }
+    @media (max-width: 520px) { .kaart { scroll-margin-top: 120px; } }
+    .pagina-keuze {
+      display: flex;
+      border: 1px solid var(--rand);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--kaart);
+    }
+    .pagina-keuze button { border-radius: 0; background: transparent; color: var(--tekst); }
+    .pagina-keuze button[aria-pressed="true"] { background: var(--accent); color: var(--accent-tekst); }
+    @media (max-width: 520px) {
+      .pagina-keuze { width: 100%; }
+      .pagina-keuze button { flex: 1; }
+    }
+
+    /* ---------- Blad kalender ---------- */
+    .kalender-kop {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 16px;
+      margin-bottom: 12px;
+    }
+    .kalender-kop h2 { margin: 0; }
+    .kalender-kop .weergave-keuze { min-width: 240px; margin: 0; }
+    .legende { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 8px; font-size: 0.9rem; }
+    .legende span { white-space: nowrap; }
+
+    /* Vakken naast elkaar op een breed scherm */
+    @media (min-width: 900px) {
+      #lijst { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+      #lijst .vak { margin: 0; }
+    }
+
+    /* ---------- Notities ---------- */
+    textarea {
+      width: 100%;
+      font: inherit;
+      font-size: 16px;
+      padding: 8px 10px;
+      border: 1px solid var(--rand);
+      border-radius: 8px;
+      background: var(--achtergrond);
+      color: var(--tekst);
+      resize: vertical;
+    }
+    textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .notitie-blok { margin-top: 16px; }
+    .uitleg.klein { font-size: 0.85rem; margin: 4px 0 0; }
+    /* Notitie in een vakje van de maand */
+    .cel-notitie {
+      margin-top: 4px;
+      font-size: 0.68rem;
+      line-height: 1.25;
+      font-style: italic;
+      color: var(--zacht);
+      overflow-wrap: anywhere;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    @media (min-width: 900px) { .cel-notitie { font-size: 0.78rem; } }
+    .vandaag-notitie { font-style: italic; color: var(--zacht); margin: -4px 0 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
+
     /* ---------- Venster om een dag aan te passen ---------- */
     dialog {
       border: 1px solid var(--rand);
@@ -335,10 +418,18 @@
 </head>
 <body>
   <main>
-    <h1>📚 Examenplanner</h1>
+    <!-- Kop met de knoppen om van blad te wisselen -->
+    <header class="paginakop">
+      <h1>📚 Examenplanner</h1>
+      <nav class="pagina-keuze" aria-label="Bladen">
+        <button type="button" data-pagina="overzicht">📋 Overzicht</button>
+        <button type="button" data-pagina="kalender">📅 Kalender</button>
+      </nav>
+    </header>
 
+    <!-- ================= BLAD 1: OVERZICHT ================= -->
     <!-- Twee kolommen op een laptop; op een gsm komt alles onder elkaar -->
-    <div class="indeling">
+    <div class="indeling" id="pagina-overzicht">
     <div class="zijkolom">
 
     <!-- ===== Vandaag ===== -->
@@ -346,6 +437,7 @@
       <h2>Vandaag <span id="vandaag-datum" class="zacht"></span></h2>
       <div id="vandaag-taak" class="vandaag-taak"></div>
       <div id="vandaag-soort" class="vandaag-soort"></div>
+      <div id="vandaag-notitie" class="vandaag-notitie" hidden></div>
       <div id="vandaag-examen" class="vandaag-examen"></div>
     </section>
 
@@ -398,13 +490,6 @@
       </form>
     </section>
 
-    <!-- ===== Lijst met alle vakken ===== -->
-    <section>
-      <h2>Mijn vakken</h2>
-      <ul id="lijst" class="lijst-zonder-bolletjes"></ul>
-      <p id="leeg" class="leeg">Nog geen vakken. Voeg hierboven je eerste vak toe.</p>
-    </section>
-
     <!-- ===== Planning maken ===== -->
     <section class="kaart">
       <h2>Planning maken</h2>
@@ -444,7 +529,6 @@
       </div>
       <div id="nog-inhalen" class="melding" hidden><p></p></div>
       <p id="planning-uitleg" class="uitleg"></p>
-      <p class="uitleg">Tik of klik op een dag om hem aan te passen.</p>
       <table>
         <thead>
           <tr><th>Vak</th><th>Gewicht</th><th>Dagen</th><th>%</th></tr>
@@ -454,19 +538,43 @@
           <tr><td>Totaal</td><td id="totaal-gewicht"></td><td id="totaal-dagen"></td><td>100</td></tr>
         </tfoot>
       </table>
-      <div class="weergave-keuze" role="group" aria-label="Weergave van de kalender">
-        <button type="button" id="knop-maand" data-weergave="maand">📅 Maand</button>
-        <button type="button" id="knop-lijst" data-weergave="lijst">☰ Lijst</button>
-      </div>
-      <div id="kalender"></div>
+      <button type="button" class="knop-hoofd" data-pagina="kalender">📅 Bekijk de kalender</button>
     </section>
     <section class="kaart" id="geen-planning">
       <h2>Planning</h2>
-      <p class="uitleg">Hier verschijnt de kalender zodra je vakken toegevoegd hebt en op "Maak planning" gedrukt hebt.</p>
+      <p class="uitleg">Hier verschijnt de samenvatting zodra je vakken toegevoegd hebt en op "Maak planning" gedrukt hebt.</p>
+    </section>
+
+    <!-- ===== Lijst met alle vakken ===== -->
+    <section>
+      <h2>Mijn vakken</h2>
+      <ul id="lijst" class="lijst-zonder-bolletjes"></ul>
+      <p id="leeg" class="leeg">Nog geen vakken. Voeg je eerste vak toe met het formulier.</p>
     </section>
 
     </div><!-- einde hoofdkolom -->
-    </div><!-- einde indeling -->
+    </div><!-- einde blad overzicht -->
+
+    <!-- ================= BLAD 2: KALENDER ================= -->
+    <div id="pagina-kalender" hidden>
+      <section class="kaart" id="kalender-kaart">
+        <div class="kalender-kop">
+          <h2>Kalender</h2>
+          <div class="weergave-keuze" role="group" aria-label="Weergave van de kalender">
+            <button type="button" id="knop-maand" data-weergave="maand">📅 Maand</button>
+            <button type="button" id="knop-lijst" data-weergave="lijst">☰ Lijst</button>
+          </div>
+        </div>
+        <div id="legende" class="legende"></div>
+        <p class="uitleg">Tik of klik op een dag om hem aan te passen of er een notitie bij te schrijven.</p>
+        <div id="kalender"></div>
+      </section>
+      <section class="kaart" id="kalender-leeg">
+        <h2>Kalender</h2>
+        <p class="uitleg">Er is nog geen planning. Voeg je vakken toe en maak een planning op het blad Overzicht.</p>
+        <button type="button" class="knop-hoofd" data-pagina="overzicht">📋 Naar het overzicht</button>
+      </section>
+    </div><!-- einde blad kalender -->
   </main>
 
   <!-- ===== Venster om één dag aan te passen ===== -->
@@ -497,6 +605,13 @@
         <button type="button" id="venster-inhaal-kiezen" class="knop-zacht">↩️ Inhaaldag kiezen</button>
         <button type="button" id="venster-terug" class="knop-zacht">Terugzetten naar de planning</button>
       </div>
+    </div>
+
+    <!-- Notitie bij deze dag: wordt bewaard terwijl je typt -->
+    <div id="venster-notitie-blok" class="notitie-blok">
+      <label for="venster-notitie">🗒️ Notitie</label>
+      <textarea id="venster-notitie" rows="3" maxlength="500" placeholder="bv. hoofdstuk 3 en 4, oefenexamen maken"></textarea>
+      <p class="uitleg klein">Wordt automatisch bewaard.</p>
     </div>
 
     <div id="venster-inhalen" hidden>
@@ -536,10 +651,14 @@
     const SLEUTEL_VAKKEN = "examenplanner.vakken";
     const SLEUTEL_INSTELLINGEN = "examenplanner.instellingen";
     const SLEUTEL_PLANNING = "examenplanner.planning";
+    // Notities staan apart, per datum: { "2026-12-24": "tekst", ... }.
+    // Zo blijven ze bestaan als je de planning opnieuw maakt of wist.
+    const SLEUTEL_NOTITIES = "examenplanner.notities";
 
     let vakken = laad(SLEUTEL_VAKKEN, []);
     let instellingen = laad(SLEUTEL_INSTELLINGEN, { herhalingsdagen: 3 });
     let planning = laad(SLEUTEL_PLANNING, null);
+    let notities = laad(SLEUTEL_NOTITIES, {});
     let bewerkId = null; // id van het vak dat we aan het aanpassen zijn (null = nieuw vak)
 
     // Haal iets op uit localStorage (het geheugen van de browser).
@@ -876,6 +995,11 @@
         soort.textContent = teksten[dag.soort] + (dag.inhaalVoor ? " · ↩️ inhaaldag" : "");
       }
 
+      // Notitie van vandaag
+      const notitie = document.getElementById("vandaag-notitie");
+      notitie.hidden = !notities[vandaag];
+      notitie.textContent = notities[vandaag] ? "🗒️ " + notities[vandaag] : "";
+
       // Volgend examen (na vandaag)
       const examen = document.getElementById("vandaag-examen");
       examen.innerHTML = "";
@@ -995,10 +1119,13 @@
     }
 
     function toonPlanning() {
-      const kaart = document.getElementById("planning-kaart");
       const geenPlanning = !planning || planning.dagen.length === 0;
-      kaart.hidden = geenPlanning;
+      // Blad overzicht: samenvatting of lege kaart
+      document.getElementById("planning-kaart").hidden = geenPlanning;
       document.getElementById("geen-planning").hidden = !geenPlanning;
+      // Blad kalender: kalender of lege kaart
+      document.getElementById("kalender-kaart").hidden = geenPlanning;
+      document.getElementById("kalender-leeg").hidden = !geenPlanning;
       if (geenPlanning) return;
 
       document.getElementById("verouderd").hidden = planning.vingerafdruk === maakVingerafdruk();
@@ -1007,8 +1134,8 @@
       const meldingInhalen = document.getElementById("nog-inhalen");
       meldingInhalen.hidden = open.length === 0;
       meldingInhalen.firstElementChild.textContent = open.length === 1
-        ? "Je hebt 1 gemiste dag die nog niet ingehaald is. Tik erop om een inhaaldag te kiezen."
-        : "Je hebt " + open.length + " gemiste dagen die nog niet ingehaald zijn. Tik erop om een inhaaldag te kiezen.";
+        ? "Je hebt 1 gemiste dag die nog niet ingehaald is. Open de kalender en tik erop om een inhaaldag te kiezen."
+        : "Je hebt " + open.length + " gemiste dagen die nog niet ingehaald zijn. Open de kalender en tik erop om een inhaaldag te kiezen.";
 
       document.getElementById("planning-uitleg").textContent =
         "Elk vak krijgt een gewicht = studiepunten × (6 − beheersing); " +
@@ -1018,7 +1145,19 @@
 
       const kleurVan = kleurenVanPlanning();
       toonSamenvatting(kleurVan);
+      toonLegende(kleurVan);
       toonKalender(kleurVan);
+    }
+
+    // Legende boven de kalender: welke kleur hoort bij welk vak.
+    function toonLegende(kleurVan) {
+      const legende = document.getElementById("legende");
+      legende.innerHTML = "";
+      for (const id of vakVolgorde()) {
+        const item = document.createElement("span");
+        item.append(kleurbol(kleurVan[id]), vakNaam(id));
+        legende.appendChild(item);
+      }
     }
 
     // Tabel: per vak het gewicht, het aantal studiedagen en het percentage.
@@ -1065,16 +1204,26 @@
       else toonLijst(kleurVan);
     }
 
-    // Maak een element aanklikbaar (ook met Enter of spatie) om die dag aan te passen.
-    function maakKlikbaar(element, dag, naam) {
+    // Maak een element aanklikbaar (ook met Enter of spatie) om die dag te openen.
+    function maakKlikbaar(element, datum, omschrijving) {
       element.classList.add("klikbaar");
       element.tabIndex = 0;
       element.setAttribute("role", "button");
-      element.setAttribute("aria-label", mooieDatum(dag.datum) + ": " + naam + ". Tik om aan te passen.");
-      element.addEventListener("click", () => openVenster(dag.datum));
+      element.setAttribute("aria-label", mooieDatum(datum) + (omschrijving ? ": " + omschrijving : "") + ". Tik om te openen.");
+      element.addEventListener("click", () => openVenster(datum));
       element.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openVenster(dag.datum); }
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openVenster(datum); }
       });
+    }
+
+    // Kleine notitie-regel (of niets als die dag geen notitie heeft).
+    function notitieElement(datum, klasse) {
+      if (!notities[datum]) return null;
+      const el = document.createElement("div");
+      el.className = klasse;
+      el.textContent = "🗒️ " + notities[datum];
+      el.title = notities[datum];
+      return el;
     }
 
     // ----- Maandweergave: zoals een papieren maandkalender -----
@@ -1251,8 +1400,11 @@
       }
 
       // Een dag met een studie-, herhalings-, vrije of gemiste dag kun je aanpassen.
-      const aanpasbaar = dagen.find(d => d.soort !== "examen");
-      if (aanpasbaar) maakKlikbaar(cel, aanpasbaar, vakNaam(aanpasbaar.vakId));
+      const notitie = notitieElement(datum, "cel-notitie");
+      if (notitie) cel.appendChild(notitie);
+
+      // Elke dag kun je openen: om aan te passen of om een notitie te schrijven.
+      maakKlikbaar(cel, datum, dagen.map(d => vakNaam(d.vakId)).join(", "));
       return cel;
     }
 
@@ -1332,6 +1484,9 @@
         regel.textContent = detail;
         inhoud.appendChild(regel);
       }
+      // Notitie van die dag (maar één keer, ook als er twee examens zijn)
+      const notitie = zelfdeDatumAlsVorige ? null : notitieElement(dag.datum, "dag-detail");
+      if (notitie) inhoud.appendChild(notitie);
       li.append(datum, inhoud);
       if (labels.length) {
         const soort = document.createElement("span");
@@ -1340,8 +1495,8 @@
         li.appendChild(soort);
       }
 
-      // Examendagen volgen de datum van het vak; alle andere dagen kun je aanpassen.
-      if (dag.soort !== "examen") maakKlikbaar(li, dag, naam);
+      // Elke dag kun je openen (examendagen enkel voor een notitie).
+      maakKlikbaar(li, dag.datum, naam);
       return li;
     }
 
@@ -1367,11 +1522,25 @@
     }
 
     function openVenster(datum) {
-      const dag = vindDag(datum);
-      if (!dag) return;
       vensterDatum = datum;
+      const dag = vindDag(datum);   // studie-, herhalings-, vrije of gemiste dag (of niets)
 
       document.getElementById("venster-titel").textContent = mooieDatum(datum);
+      document.getElementById("venster-notitie").value = notities[datum] || "";
+      document.getElementById("venster-notitie-blok").hidden = false;
+      document.getElementById("venster-inhalen").hidden = true;
+
+      // Geen aanpasbare dag (examendag of dag buiten de planning): enkel de notitie.
+      if (!dag) {
+        const examens = vakken.filter(v => v.datum === datum);
+        document.getElementById("venster-status").textContent = examens.length
+          ? examens.map(v => "📝 Examen " + v.naam + (examenDetails(v) ? " · " + examenDetails(v) : "")).join(" | ")
+          : "Geen studiedag gepland.";
+        document.getElementById("venster-hoofd").hidden = true;
+        venster.showModal();
+        return;
+      }
+
       let status = "Nu: " + beschrijf(dag.vakId, dag.soort);
       if (dag.aangepast) status += " (oorspronkelijk: " + beschrijf(dag.was.vakId, dag.was.soort) + ")";
       document.getElementById("venster-status").textContent = status;
@@ -1397,7 +1566,6 @@
       document.getElementById("venster-inhaal-kiezen").hidden = !(dag.soort === "gemist" && !dag.ingehaaldOp);
       document.getElementById("venster-terug").hidden = !dag.aangepast;
       document.getElementById("venster-hoofd").hidden = false;
-      document.getElementById("venster-inhalen").hidden = true;
 
       venster.showModal();
     }
@@ -1428,6 +1596,7 @@
         "Gemist: " + vakNaam(gemist.vakId) + ". Kies de dag die je opgeeft; daar studeer je dan " +
         vakNaam(gemist.vakId) + ".";
       document.getElementById("venster-hoofd").hidden = true;
+      document.getElementById("venster-notitie-blok").hidden = true;
       document.getElementById("venster-inhalen").hidden = false;
     }
 
@@ -1456,6 +1625,17 @@
       bewaarAanpassing();
     });
     document.getElementById("venster-sluit").addEventListener("click", () => venster.close());
+
+    // Notitie: bewaren terwijl je typt. Een lege notitie wordt verwijderd.
+    document.getElementById("venster-notitie").addEventListener("input", (e) => {
+      const tekst = e.target.value.trim();
+      if (tekst) notities[vensterDatum] = e.target.value;
+      else delete notities[vensterDatum];
+      bewaar(SLEUTEL_NOTITIES, notities);
+    });
+    // Na het sluiten (knop, Esc of na een aanpassing) alles opnieuw tekenen,
+    // zodat de notitie meteen in de kalender en bij "Vandaag" staat.
+    venster.addEventListener("close", toonAlles);
 
     // ---------------------------------------------------------------
     // 9. Formulier: vakken toevoegen en aanpassen
@@ -1563,7 +1743,8 @@
     }
 
     function wisPlanning() {
-      if (!confirm("De volledige planning wissen, ook al je aanpassingen? Dit kan je niet ongedaan maken.")) return;
+      if (!confirm("De volledige planning wissen, ook al je aanpassingen? Dit kan je niet ongedaan maken.\n" +
+                   "Je notities blijven bewaard.")) return;
       planning = null;
       bewaar(SLEUTEL_PLANNING, null);
       veldStart.value = vandaagISO();
@@ -1584,9 +1765,31 @@
     document.getElementById("wis-planning-knop").addEventListener("click", wisPlanning);
 
     // ---------------------------------------------------------------
-    // 11. Start: toon wat er al bewaard was
+    // 11. Twee bladen: overzicht en kalender
+    // ---------------------------------------------------------------
+    // Het blad staat in het adres (#blad-overzicht of #blad-kalender).
+    // Zo werkt de terugknop van de browser, en blijf je na herladen op hetzelfde blad.
+    function toonPagina() {
+      const pagina = location.hash === "#blad-kalender" ? "kalender" : "overzicht";
+      document.getElementById("pagina-overzicht").hidden = pagina !== "overzicht";
+      document.getElementById("pagina-kalender").hidden = pagina !== "kalender";
+      for (const knop of document.querySelectorAll(".pagina-keuze button")) {
+        knop.setAttribute("aria-pressed", String(knop.dataset.pagina === pagina));
+      }
+      window.scrollTo(0, 0);
+    }
+
+    // Elke knop met data-pagina="..." wisselt van blad (bovenaan, en in de kaarten).
+    for (const knop of document.querySelectorAll("[data-pagina]")) {
+      knop.addEventListener("click", () => { location.hash = "blad-" + knop.dataset.pagina; });
+    }
+    window.addEventListener("hashchange", toonPagina);
+
+    // ---------------------------------------------------------------
+    // 12. Start: toon wat er al bewaard was
     // ---------------------------------------------------------------
     toonAlles();
+    toonPagina();
   </script>
 </body>
 </html>
