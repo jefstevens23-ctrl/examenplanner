@@ -9,9 +9,11 @@ De planning verschijnt als kalender per dag en kan achteraf handmatig aangepast 
 
 - **Vakken beheren:** naam, studiepunten, examendatum, tijdstip, lokaal en beheersing (1 = slecht, 5 = goed).
 - **Planning:** aaneengesloten studieblokken per vak, met herhalingsdagen vlak voor elk examen.
-- **Kalender:** maandoverzicht (maandag tot zondag) of lijst per week, met een kleur per vak. Examendagen tonen tijdstip en lokaal.
-- **Vandaag:** het vak van de dag en het aantal dagen tot het volgende examen.
+- **Twee bladen:** **Overzicht** (vandaag, vakken, planning) en **Kalender**, te wisselen met de knoppen bovenaan.
+- **Kalender:** doorlopend maandoverzicht (maandag tot zondag) of lijst per week, met een kleur per vak. Examendagen tonen tijdstip en lokaal.
+- **Vandaag:** het vak van de dag, de notitie van de dag en het aantal dagen tot het volgende examen.
 - **Handmatig aanpassen:** een dag een ander vak geven, als vrije dag markeren, of als gemist markeren en inhalen.
+- **Notities:** per dag een korte notitie, zichtbaar in de kalender.
 - **Lokale opslag:** alle gegevens blijven in de browser.
 
 ## Gebruik
@@ -22,6 +24,7 @@ De planning verschijnt als kalender per dag en kan achteraf handmatig aangepast 
    - een startdatum (standaard vandaag)
    - het aantal herhalingsdagen (standaard 3)
 4. Kies **Maak planning**.
+5. Open het blad **Kalender** met de knop bovenaan of met **Bekijk de kalender**.
 
 De app werkt ook op een smartphone en kan via de browser aan het beginscherm toegevoegd worden.
 
@@ -39,6 +42,12 @@ Tik of klik op een dag in de kalender, in de maand- of de lijstweergave:
 - Examendagen volgen de datum van het vak en zijn niet aanpasbaar.
 - Aangepaste dagen zijn gemarkeerd met een stippellijn en een label: ✏️ aangepast, 🌴 vrij, ❌ gemist, ↩️ inhaal.
 - De samenvatting (dagen en percentage per vak) telt de werkelijke dagen na aanpassingen.
+
+### Notities
+
+- Elke dag in de kalender heeft een notitieveld, ook examendagen en dagen buiten de planning.
+- De notitie wordt bewaard tijdens het typen. Een leeg veld verwijdert de notitie.
+- Notities staan los van de planning: ze blijven bewaard bij **Opnieuw maken** en bij **Planning volledig wissen**.
 
 ### Opnieuw maken
 
