@@ -11,9 +11,9 @@ De planning verschijnt als kalender per dag en kan achteraf handmatig aangepast 
 - **Planning:** aaneengesloten studieblokken per vak, met herhalingsdagen vlak voor elk examen.
 - **Twee bladen:** **Overzicht** (vandaag, vakken, planning) en **Kalender**, te wisselen met de knoppen bovenaan.
 - **Kalender:** doorlopend maandoverzicht (maandag tot zondag) of lijst per week, met een kleur per vak. Examendagen tonen tijdstip en lokaal.
-- **Vandaag:** het vak van de dag, de notitie van de dag en het aantal dagen tot het volgende examen.
+- **Vandaag:** het vak van de dag, de notities van de dag en het aantal dagen tot het volgende examen.
 - **Handmatig aanpassen:** een dag een ander vak geven, als vrije dag markeren, of als gemist markeren en inhalen.
-- **Notities:** per dag een korte notitie, zichtbaar in de kalender, af te vinken als ze gedaan is.
+- **Notities:** per dag meerdere korte notities, zichtbaar in de kalender, elk afzonderlijk af te vinken.
 - **Lokale opslag:** alle gegevens blijven in de browser.
 - **Exporteren en importeren:** alle gegevens als JSON-bestand, voor een reservekopie of om ze over te zetten.
 
@@ -46,9 +46,10 @@ Tik of klik op een dag in de kalender, in de maand- of de lijstweergave:
 
 ### Notities
 
-- Elke dag in de kalender heeft een notitieveld, ook examendagen en dagen buiten de planning.
-- De notitie wordt bewaard tijdens het typen. Een leeg veld verwijdert de notitie.
-- Een notitie afvinken kan rechtstreeks in de kalender (maand of lijst), bij **Vandaag** of in het venster. Een afgevinkte notitie wordt doorgestreept.
+- Elke dag in de kalender kan meerdere notities hebben, ook examendagen en dagen buiten de planning.
+- In het venster van een dag: een notitie typen en op Enter drukken (of **＋ Toevoegen**) voegt ze toe. Bestaande notities kunnen daar aangepast of met **✕** verwijderd worden.
+- Alles wordt meteen bewaard. Een notitie zonder tekst wordt bij het sluiten verwijderd.
+- Elke notitie afzonderlijk afvinken kan rechtstreeks in de kalender (maand of lijst), bij **Vandaag** of in het venster. Een afgevinkte notitie wordt doorgestreept.
 - Boven de kalender staat hoeveel notities er zijn en hoeveel daarvan afgevinkt zijn.
 - Notities staan los van de planning: ze blijven bewaard bij **Opnieuw maken** en bij **Planning volledig wissen**.
 
