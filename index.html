@@ -517,6 +517,18 @@
       </div>
     </section>
 
+    <!-- ===== Gegevens: exporteren en importeren ===== -->
+    <section class="kaart">
+      <h2>Gegevens</h2>
+      <p class="uitleg">Je gegevens staan alleen in deze browser. Exporteer ze als reservekopie, of om ze over te zetten naar een andere browser, een ander toestel of de online versie.</p>
+      <div class="stapel">
+        <button type="button" id="export-knop" class="knop-zacht">⬇️ Exporteren naar bestand</button>
+        <button type="button" id="import-knop" class="knop-zacht">⬆️ Importeren uit bestand</button>
+      </div>
+      <!-- Verborgen bestandskiezer: de knop "Importeren" opent hem -->
+      <input type="file" id="import-bestand" accept=".json,application/json" hidden>
+    </section>
+
     </div><!-- einde zijkolom -->
     <div class="hoofdkolom">
 
@@ -1765,7 +1777,102 @@
     document.getElementById("wis-planning-knop").addEventListener("click", wisPlanning);
 
     // ---------------------------------------------------------------
-    // 11. Twee bladen: overzicht en kalender
+    // 11. Gegevens exporteren en importeren
+    // ---------------------------------------------------------------
+    // Exporteren: alle gegevens in één JSON-bestand dat je browser downloadt.
+    function exporteer() {
+      const gegevens = {
+        app: "examenplanner",        // zo herkennen we het bestand bij het importeren
+        versie: 1,
+        geexporteerdOp: new Date().toISOString(),
+        vakken, instellingen, planning, notities
+      };
+      // Een "Blob" is een bestand in het geheugen; een tijdelijke link downloadt het.
+      const blob = new Blob([JSON.stringify(gegevens, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "examenplanner-" + vandaagISO() + ".json";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    // Controleer of een ingelezen bestand er geldig uitziet.
+    // Geeft een foutmelding terug, of null als alles in orde is.
+    function controleerImport(g) {
+      const iso = /^\d{4}-\d{2}-\d{2}$/;
+      if (!g || g.app !== "examenplanner") return "Dit is geen exportbestand van de Examenplanner.";
+      if (!Array.isArray(g.vakken)) return "Het bestand bevat geen lijst met vakken.";
+      for (const v of g.vakken) {
+        if (!v || typeof v.id !== "string" || typeof v.naam !== "string" || !iso.test(v.datum) ||
+            !(Number(v.studiepunten) > 0) || ![1, 2, 3, 4, 5].includes(Number(v.beheersing))) {
+          return "Een vak in het bestand is onvolledig of beschadigd.";
+        }
+      }
+      if (g.planning != null) {
+        const p = g.planning;
+        if (!Array.isArray(p.dagen) || !iso.test(p.startdatum) || typeof p.herhalingsdagen !== "number" ||
+            !p.dagen.every(d => d && iso.test(d.datum) && typeof d.soort === "string")) {
+          return "De planning in het bestand is beschadigd.";
+        }
+      }
+      if (g.notities != null) {
+        if (typeof g.notities !== "object" || Array.isArray(g.notities) ||
+            Object.entries(g.notities).some(([datum, tekst]) => !iso.test(datum) || typeof tekst !== "string")) {
+          return "De notities in het bestand zijn beschadigd.";
+        }
+      }
+      return null;
+    }
+
+    // Importeren: het bestand lezen, controleren, bevestigen en alles vervangen.
+    async function importeer(bestand) {
+      let g;
+      try {
+        g = JSON.parse(await bestand.text());
+      } catch (fout) {
+        alert("Dit bestand kan niet gelezen worden. Kies een exportbestand (.json) van de Examenplanner.");
+        return;
+      }
+      const fout = controleerImport(g);
+      if (fout) { alert(fout + "\nEr is niets gewijzigd."); return; }
+
+      const aantalNotities = Object.keys(g.notities || {}).length;
+      if (!confirm("Dit vervangt al je huidige gegevens in deze browser door die uit het bestand:\n" +
+                   "• " + g.vakken.length + " vakken\n" +
+                   "• planning: " + (g.planning ? "ja" : "nee") + "\n" +
+                   "• " + aantalNotities + " notities\n\n" +
+                   "Tip: exporteer eerst je huidige gegevens als je die wil bewaren.\nDoorgaan?")) return;
+
+      vakken = g.vakken;
+      instellingen = { herhalingsdagen: 3, ...(g.instellingen || {}) };
+      if (![0, 1, 2, 3, 4, 5].includes(instellingen.herhalingsdagen)) instellingen.herhalingsdagen = 3;
+      planning = g.planning || null;
+      notities = g.notities || {};
+      bewaar(SLEUTEL_VAKKEN, vakken);
+      bewaar(SLEUTEL_INSTELLINGEN, instellingen);
+      bewaar(SLEUTEL_PLANNING, planning);
+      bewaar(SLEUTEL_NOTITIES, notities);
+
+      stopAanpassen();
+      veldHerhaling.value = String(instellingen.herhalingsdagen);
+      veldStart.value = vandaagISO();
+      toonAlles();
+      alert("Gegevens geïmporteerd.");
+    }
+
+    const importBestand = document.getElementById("import-bestand");
+    document.getElementById("export-knop").addEventListener("click", exporteer);
+    document.getElementById("import-knop").addEventListener("click", () => importBestand.click());
+    importBestand.addEventListener("change", () => {
+      if (importBestand.files[0]) importeer(importBestand.files[0]);
+      importBestand.value = "";   // zodat je hetzelfde bestand later opnieuw kan kiezen
+    });
+
+    // ---------------------------------------------------------------
+    // 12. Twee bladen: overzicht en kalender
     // ---------------------------------------------------------------
     // Het blad staat in het adres (#blad-overzicht of #blad-kalender).
     // Zo werkt de terugknop van de browser, en blijf je na herladen op hetzelfde blad.
@@ -1786,7 +1893,7 @@
     window.addEventListener("hashchange", toonPagina);
 
     // ---------------------------------------------------------------
-    // 12. Start: toon wat er al bewaard was
+    // 13. Start: toon wat er al bewaard was
     // ---------------------------------------------------------------
     toonAlles();
     toonPagina();
